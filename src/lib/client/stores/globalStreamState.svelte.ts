@@ -3,6 +3,10 @@
  * @description Connexion SSE temps réel, badges de notifications/messages non lus et événements globaux.
  */
 import { browser } from '$app/env';
+import {
+	clearActivityOsNotifications,
+	clearAllOsNotifications
+} from '#lib/client/api/pushNotifications.ts';
 
 import type {
 	ChatMessage,
@@ -227,6 +231,7 @@ class GlobalStreamState {
 		this.notifs = this.notifs.map((n) => ({ ...n, isRead: true }));
 		this.unreadNotifsCount = 0;
 		this.updateAppBadge();
+		if (browser) void clearActivityOsNotifications();
 	}
 
 	markNotifAsReadById(notifId: string) {
@@ -235,6 +240,9 @@ class GlobalStreamState {
 			found.isRead = true;
 			this.unreadNotifsCount = Math.max(0, this.unreadNotifsCount - 1);
 			this.updateAppBadge();
+			if (this.unreadNotifsCount === 0 && browser) {
+				void clearActivityOsNotifications();
+			}
 		}
 	}
 
@@ -249,6 +257,9 @@ class GlobalStreamState {
 		if (decreased > 0) {
 			this.unreadNotifsCount = Math.max(0, this.unreadNotifsCount - decreased);
 			this.updateAppBadge();
+			if (this.unreadNotifsCount === 0 && browser) {
+				void clearActivityOsNotifications();
+			}
 		}
 	}
 
@@ -265,6 +276,7 @@ class GlobalStreamState {
 		this.notifs = [];
 		this.unreadNotifsCount = 0;
 		this.updateAppBadge();
+		if (browser) void clearActivityOsNotifications();
 	}
 
 	async loadMoreNotifs() {
@@ -302,6 +314,9 @@ class GlobalStreamState {
 		}
 		if (browser && 'clearAppBadge' in navigator) {
 			navigator.clearAppBadge().catch(() => {});
+		}
+		if (browser) {
+			void clearAllOsNotifications();
 		}
 	}
 }

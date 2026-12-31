@@ -116,12 +116,14 @@ function sendPushForNotification(
 			sendPushNotification(payload.recipientId, {
 				title,
 				body,
+				icon: actorInfos?.image || undefined,
 				url: targetUrl,
 				tag: `notif-${payload.type}-${payload.entityId || fallbackTagId}`,
 				data: {
 					notificationId: fallbackTagId,
 					entityId: payload.entityId,
-					type: payload.type
+					type: payload.type,
+					locale
 				}
 			}).catch((err) => console.error('[PushNotification] Erreur envoi push:', err));
 		})
@@ -192,7 +194,9 @@ export async function sendNotification(payload: NotificationPayload) {
 			const channelName = `events_user_${payload.recipientId.replace(/-/g, '_')}`;
 			await client.notify(channelName, JSON.stringify(streamEvent));
 
-			sendPushForNotification(payload, actorInfos, updatedNotif.id);
+			if (!payload.skipPush) {
+				sendPushForNotification(payload, actorInfos, updatedNotif.id);
+			}
 			return;
 		}
 	}
@@ -244,7 +248,9 @@ export async function sendNotification(payload: NotificationPayload) {
 	const channelName = `events_user_${payload.recipientId.replace(/-/g, '_')}`;
 	await client.notify(channelName, JSON.stringify(streamEvent));
 
-	sendPushForNotification(payload, actorInfos, newNotif.id);
+	if (!payload.skipPush) {
+		sendPushForNotification(payload, actorInfos, newNotif.id);
+	}
 }
 
 /**

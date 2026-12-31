@@ -344,7 +344,12 @@ async function handleIncomingDirectMessage(
 			void sendPushNotification(localRecipient.id, {
 				title: senderDisplayName,
 				body: preview,
-				url: `/chat/${chatId}`
+				url: `/chat/${chatId}`,
+				tag: `chat-${chatId}`,
+				data: {
+					entityId: chatId,
+					type: 'message'
+				}
 			}).catch(() => {});
 		}
 	}

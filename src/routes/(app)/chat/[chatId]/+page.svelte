@@ -14,6 +14,7 @@
 	import { resolve } from '$app/paths';
 	import { goto, afterNavigate, invalidateAll } from '$app/navigation';
 	import { globalStream } from '#lib/client/stores/globalStreamState.svelte.ts';
+	import { clearChatOsNotifications } from '#lib/client/api/pushNotifications.ts';
 	import {
 		apiUpdateChatMessage,
 		apiDeleteChatMessage,
@@ -197,6 +198,7 @@
 	// 2. SYNCHRONISATION SSE STREAM
 	$effect(() => {
 		globalStream.activeChatId = data.chatId;
+		void clearChatOsNotifications(data.chatId);
 		return () => {
 			globalStream.activeChatId = null;
 		};
@@ -533,9 +535,15 @@
 		};
 
 		const handleVisibilityChange = () => {
-			if (document.visibilityState === 'visible') refreshChat();
+			if (document.visibilityState === 'visible') {
+				refreshChat();
+				void clearChatOsNotifications(data.chatId);
+			}
 		};
-		const handleWindowFocus = () => refreshChat();
+		const handleWindowFocus = () => {
+			refreshChat();
+			void clearChatOsNotifications(data.chatId);
+		};
 		const handleStorage = () => {
 			if (data.isEncrypted) {
 				encryptionKey = getStoredChatKey(data.chatId);

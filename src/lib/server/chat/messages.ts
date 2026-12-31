@@ -164,14 +164,21 @@ export async function sendChatMessage(
 					finalPreview = preview.length > 100 ? preview.slice(0, 97) + '...' : preview;
 				}
 
+				const isGroupChat = chatInfo.type === 'group' && Boolean(chatInfo.name?.trim());
+				const pushTitle = isGroupChat ? chatInfo.name!.trim() : senderDisplayName;
+				const pushBody = isGroupChat ? `${senderDisplayName} : ${finalPreview}` : finalPreview;
+
 				sendPushNotification(p.userId, {
-					title: senderDisplayName,
-					body: finalPreview,
+					title: pushTitle,
+					body: pushBody,
+					icon: senderInfo?.image || undefined,
 					url: `/chat/${chatId}`,
 					tag: `chat-${chatId}`,
 					data: {
 						entityId: chatId,
-						type: 'message'
+						type: 'message',
+						isGroup: isGroupChat,
+						locale
 					}
 				}).catch((err) => console.error('[ChatPush] Erreur push:', err));
 			})

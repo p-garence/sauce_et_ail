@@ -18,12 +18,9 @@ export function ensureEditorFontsLoaded(): Promise<void> {
 
 	loadPromise = Promise.all([
 		import('@fontsource/anton/400.css'),
-		import('@fontsource/caveat/700.css'),
 		import('@fontsource/pacifico/400.css'),
-		import('@fontsource/playfair-display/700.css'),
 		import('@fontsource/fredoka/600.css'),
-		import('@fontsource/bangers/400.css'),
-		import('@fontsource/space-mono/700.css')
+		import('@fontsource/bangers/400.css')
 	])
 		.then(async () => {
 			if (!('fonts' in document)) return;

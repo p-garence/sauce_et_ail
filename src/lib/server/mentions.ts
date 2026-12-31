@@ -108,7 +108,8 @@ export async function notifyMentions(params: {
 			actorId,
 			type: 'mention',
 			entityId,
-			content: contextLabel
+			content: contextLabel,
+			skipPush: context === 'chat'
 		});
 
 		notifiedUserIds.push(target.id);

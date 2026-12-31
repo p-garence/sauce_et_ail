@@ -28,8 +28,8 @@ test.describe.serial('Messagerie Privée et Discussions de Groupe', () => {
 	});
 
 	test.afterAll(async () => {
-		await contextSender.close();
-		await contextReceiver.close();
+		await contextSender?.close();
+		await contextReceiver?.close();
 	});
 
 	test('1. Claire crée une discussion directe avec David', async () => {

@@ -25,14 +25,66 @@ interface StoredNotificationData {
 	notificationId?: string;
 	entityId?: string;
 	type?: string;
+	baseTitle?: string;
+	locale?: string;
 	count?: number;
 	items?: string[];
-	allMessages?: boolean;
 	isGrouped?: boolean;
 }
 
-const GROUPED_NOTIFICATION_TAG = 'sauce-grouped';
-const MAX_GROUPED_PREVIEW_ITEMS = 4;
+const ACTIVITY_NOTIFICATION_TAG = 'sauce-activity';
+const LEGACY_GROUPED_TAG = 'sauce-grouped';
+const MAX_PREVIEW_ITEMS = 4;
+
+function isEnglishLocale(locale?: string): boolean {
+	return typeof locale === 'string' && locale.toLowerCase().startsWith('en');
+}
+
+function formatMoreLabel(hiddenCount: number, locale?: string): string {
+	if (isEnglishLocale(locale)) {
+		return `+ ${hiddenCount} more`;
+	}
+	return `+ ${hiddenCount} autre${hiddenCount > 1 ? 's' : ''}`;
+}
+
+function formatGroupedActivityTitle(totalCount: number, locale?: string): string {
+	if (isEnglishLocale(locale)) {
+		return `${totalCount} new notifications`;
+	}
+	return `${totalCount} nouvelles notifications`;
+}
+
+async function syncAppBadgeWithActiveNotifications(): Promise<void> {
+	const nav = sw.navigator as unknown as {
+		setAppBadge?: (count?: number) => Promise<void>;
+		clearAppBadge?: () => Promise<void>;
+	};
+	if (!nav.setAppBadge && !nav.clearAppBadge) return;
+
+	try {
+		const active = await sw.registration.getNotifications();
+		if (active.length === 0) {
+			await nav.clearAppBadge?.();
+			return;
+		}
+		let total = 0;
+		for (const n of active) {
+			const d = (n.data || {}) as StoredNotificationData;
+			total += typeof d.count === 'number' && d.count > 0 ? d.count : 1;
+		}
+		await nav.setAppBadge?.(total);
+	} catch {
+		// Ignorer si App Badging non supporté sur cet OS/navigateur
+	}
+}
+
+function formatStackedBody(items: string[], totalCount: number, locale?: string): string {
+	const recent = items.slice(-MAX_PREVIEW_ITEMS);
+	const hiddenCount = Math.max(0, totalCount - recent.length);
+	return hiddenCount > 0
+		? `${recent.join('\n')}\n${formatMoreLabel(hiddenCount, locale)}`
+		: recent.join('\n');
+}
 
 // 3. Réception de notifications Web Push
 sw.addEventListener('push', (event) => {
@@ -42,19 +94,9 @@ sw.addEventListener('push', (event) => {
 	event.waitUntil(
 		(async () => {
 			const clientList = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
-			// Détection : l'application est-elle ouverte et au premier plan (active) ?
 			const isAppFocused = clientList.some((client) => client.focused);
 
-			// Mise à jour de la pastille rouge sur l'icône de l'écran d'accueil (App Badging)
-			if ('setAppBadge' in sw.navigator) {
-				try {
-					await (sw.navigator as unknown as { setAppBadge: () => Promise<void> }).setAppBadge();
-				} catch {
-					// Ignorer si non supporté sur ce navigateur/OS
-				}
-			}
-
-			// RÈGLE : Pas de bannière push OS si l'utilisateur est déjà actif sur l'application !
+			// RÈGLE : Pas de bannière push OS si l'utilisateur est déjà actif sur l'application.
 			// L'interface in-app (BottomBar, pastille cloche, chat) prend le relais en direct.
 			if (isAppFocused) {
 				return;
@@ -81,115 +123,199 @@ sw.addEventListener('push', (event) => {
 			const icon = payload.icon || '/icon-192.png';
 			const badge = payload.badge || '/icon-192.png';
 			const notifType = typeof payload.data?.type === 'string' ? payload.data.type : undefined;
-			const isIncomingMessage = notifType === 'message';
+			const entityId =
+				typeof payload.data?.entityId === 'string' ? payload.data.entityId : undefined;
+			const notificationId =
+				typeof payload.data?.notificationId === 'string' ? payload.data.notificationId : undefined;
+			const locale = typeof payload.data?.locale === 'string' ? payload.data.locale : undefined;
+
+			// Nettoyer une éventuelle ancienne notification héritée du tag global legacy
+			const legacyNotifs = await sw.registration.getNotifications({ tag: LEGACY_GROUPED_TAG });
+			for (const old of legacyNotifs) {
+				old.close();
+			}
+
+			// =========================================================================
+			// CAS A : MESSAGE DE CONVERSATION -> 1 fil dédié par conversation (chat-<id>)
+			// =========================================================================
+			const isChatMessage =
+				notifType === 'message' && Boolean(payload.tag?.startsWith('chat-') || entityId);
+
+			if (isChatMessage) {
+				const chatTag = payload.tag?.startsWith('chat-') ? payload.tag : `chat-${entityId}`;
+				const existingForChat = await sw.registration.getNotifications({ tag: chatTag });
+
+				let count = 1;
+				const items: string[] = [];
+				for (const prev of existingForChat) {
+					const d = (prev.data || {}) as StoredNotificationData;
+					count += typeof d.count === 'number' && d.count > 0 ? d.count : 1;
+					if (Array.isArray(d.items) && d.items.length > 0) {
+						items.push(...d.items);
+					} else if (prev.body) {
+						items.push(prev.body);
+					}
+				}
+
+				if (body) {
+					items.push(body);
+				}
+
+				const displayTitle = count > 1 ? `${title} (${count})` : title;
+				const displayBody = count > 1 ? formatStackedBody(items, count, locale) : body;
+
+				const chatOptions: NotificationOptions & { renotify?: boolean } = {
+					body: displayBody,
+					icon,
+					badge,
+					tag: chatTag,
+					renotify: true,
+					data: {
+						url: payload.url || (entityId ? `/chat/${entityId}` : '/chat'),
+						entityId,
+						type: 'message',
+						baseTitle: title,
+						locale,
+						count,
+						items: items.slice(-MAX_PREVIEW_ITEMS),
+						isGrouped: count > 1
+					} satisfies StoredNotificationData
+				};
+
+				await sw.registration.showNotification(displayTitle, chatOptions);
+				await syncAppBadgeWithActiveNotifications();
+				return;
+			}
+
+			// =========================================================================
+			// CAS B : ACTIVITÉ SOCIALE (likes, commentaires, abonnements, mentions...)
+			// Regroupée dans un fil dédié `sauce-activity` sans toucher aux conversations.
+			// =========================================================================
+			const existingActivity = await sw.registration.getNotifications({
+				tag: ACTIVITY_NOTIFICATION_TAG
+			});
 			const incomingPreview = body ? `${title} : ${body}` : title;
 
-			const existing = await sw.registration.getNotifications();
-			// Si la seule notification active partage le même tag (ex: mise à jour d'un même fil),
-			// on laisse le remplacement natif par tag sans regrouper.
-			const hasOtherNotifications =
-				existing.length > 0 &&
-				!(existing.length === 1 && payload.tag && existing[0].tag === payload.tag);
-
-			if (!hasOtherNotifications) {
-				const options: NotificationOptions & { renotify?: boolean } = {
+			if (existingActivity.length === 0) {
+				const singleOptions: NotificationOptions & { renotify?: boolean } = {
 					body,
 					icon,
 					badge,
-					tag: payload.tag || undefined,
-					renotify: Boolean(payload.tag),
+					tag: ACTIVITY_NOTIFICATION_TAG,
+					renotify: true,
 					data: {
-						url: payload.url || '/',
-						notificationId:
-							typeof payload.data?.notificationId === 'string'
-								? payload.data.notificationId
-								: undefined,
-						entityId:
-							typeof payload.data?.entityId === 'string' ? payload.data.entityId : undefined,
+						url: payload.url || '/flux',
+						notificationId,
+						entityId,
 						type: notifType,
+						locale,
 						count: 1,
 						items: [incomingPreview],
-						allMessages: isIncomingMessage,
 						isGrouped: false
 					} satisfies StoredNotificationData
 				};
 
-				await sw.registration.showNotification(title, options);
+				await sw.registration.showNotification(title, singleOptions);
+				await syncAppBadgeWithActiveNotifications();
 				return;
 			}
 
-			// Regroupement maison dans le Service Worker :
-			// Empêche Chrome Android de créer une « notification résumé » OS qui ouvre un onglet Chrome
-			// au lieu de passer par `notificationclick` dans la PWA.
 			let totalCount = 1;
-			let allMessages = isIncomingMessage;
 			const previews: string[] = [];
-
-			for (const notif of existing) {
-				const d = (notif.data || {}) as StoredNotificationData;
+			for (const prev of existingActivity) {
+				const d = (prev.data || {}) as StoredNotificationData;
 				totalCount += typeof d.count === 'number' && d.count > 0 ? d.count : 1;
-				const notifIsMessage = d.isGrouped ? Boolean(d.allMessages) : d.type === 'message';
-				if (!notifIsMessage) {
-					allMessages = false;
-				}
 				if (Array.isArray(d.items) && d.items.length > 0) {
 					previews.push(...d.items);
 				} else {
-					previews.push(notif.body ? `${notif.title} : ${notif.body}` : notif.title);
-				}
-				// Fermer les anciennes notifications de tags différents pour qu'il n'en reste qu'une seule
-				if (notif.tag !== GROUPED_NOTIFICATION_TAG) {
-					notif.close();
+					previews.push(prev.body ? `${prev.title} : ${prev.body}` : prev.title);
 				}
 			}
-
 			previews.push(incomingPreview);
-			const recentPreviews = previews.slice(-MAX_GROUPED_PREVIEW_ITEMS);
-			const hiddenCount = Math.max(0, totalCount - recentPreviews.length);
-			const groupedBody =
-				hiddenCount > 0
-					? `${recentPreviews.join('\n')}\n+ ${hiddenCount} autre${hiddenCount > 1 ? 's' : ''}`
-					: recentPreviews.join('\n');
 
-			const groupedTitle = allMessages
-				? `${totalCount} nouveaux messages`
-				: `${totalCount} nouvelles notifications`;
-
-			const groupedOptions: NotificationOptions & { renotify?: boolean } = {
-				body: groupedBody,
-				icon,
+			const activityOptions: NotificationOptions & { renotify?: boolean } = {
+				body: formatStackedBody(previews, totalCount, locale),
+				icon: badge,
 				badge,
-				tag: GROUPED_NOTIFICATION_TAG,
+				tag: ACTIVITY_NOTIFICATION_TAG,
 				renotify: true,
 				data: {
-					url: allMessages ? '/chat' : '/flux',
+					url: '/flux?openNotifs=1',
+					locale,
 					count: totalCount,
-					items: recentPreviews,
-					allMessages,
+					items: previews.slice(-MAX_PREVIEW_ITEMS),
 					isGrouped: true
 				} satisfies StoredNotificationData
 			};
 
-			await sw.registration.showNotification(groupedTitle, groupedOptions);
+			await sw.registration.showNotification(
+				formatGroupedActivityTitle(totalCount, locale),
+				activityOptions
+			);
+			await syncAppBadgeWithActiveNotifications();
 		})()
 	);
 });
 
-// 4. Clic sur la notification
-sw.addEventListener('notificationclick', (event) => {
-	event.notification.close();
+// 4. Messages envoyés par l'application pour nettoyer proprement la barre de notifications OS
+sw.addEventListener('message', (event) => {
+	const msg = event.data as { type?: string; chatId?: string } | null;
+	if (!msg?.type) return;
 
-	// Réinitialisation de la pastille rouge lors du clic
-	if ('clearAppBadge' in sw.navigator) {
-		(sw.navigator as unknown as { clearAppBadge: () => Promise<void> })
-			.clearAppBadge()
-			.catch(() => {});
+	if (msg.type === 'CLEAR_CHAT_NOTIFICATIONS' && typeof msg.chatId === 'string' && msg.chatId) {
+		event.waitUntil(
+			(async () => {
+				const notifs = await sw.registration.getNotifications({ tag: `chat-${msg.chatId}` });
+				for (const n of notifs) n.close();
+				await syncAppBadgeWithActiveNotifications();
+			})()
+		);
+		return;
 	}
+
+	if (msg.type === 'CLEAR_ACTIVITY_NOTIFICATIONS') {
+		event.waitUntil(
+			(async () => {
+				const [activityNotifs, legacyNotifs] = await Promise.all([
+					sw.registration.getNotifications({ tag: ACTIVITY_NOTIFICATION_TAG }),
+					sw.registration.getNotifications({ tag: LEGACY_GROUPED_TAG })
+				]);
+				for (const n of [...activityNotifs, ...legacyNotifs]) n.close();
+				await syncAppBadgeWithActiveNotifications();
+			})()
+		);
+		return;
+	}
+
+	if (msg.type === 'CLEAR_ALL_NOTIFICATIONS') {
+		event.waitUntil(
+			(async () => {
+				const allNotifs = await sw.registration.getNotifications();
+				for (const n of allNotifs) n.close();
+				await syncAppBadgeWithActiveNotifications();
+			})()
+		);
+	}
+});
+
+// 5. Clic sur la notification
+sw.addEventListener('notificationclick', (event) => {
+	const clickedTag = event.notification.tag;
+	event.notification.close();
 
 	const notifData = (event.notification.data || {}) as StoredNotificationData;
 	const rawUrl = notifData.url || '/';
 	const targetUrl = new URL(rawUrl, sw.location.origin).href;
 	const notificationId = notifData.notificationId;
+
+	// Fermer aussi toute notification résiduelle du même tag et recalculer le badge OS
+	const cleanupPromise = (async () => {
+		if (clickedTag) {
+			const sameTag = await sw.registration.getNotifications({ tag: clickedTag });
+			for (const n of sameTag) n.close();
+		}
+		await syncAppBadgeWithActiveNotifications();
+	})();
 
 	// Lancer l'accusé de lecture en parallèle sans bloquer focus()/openWindow()
 	// (sur mobile, un await réseau avant openWindow peut faire expirer le user-gesture PWA).
@@ -239,5 +365,5 @@ sw.addEventListener('notificationclick', (event) => {
 		}
 	})();
 
-	event.waitUntil(Promise.all([openOrFocusPromise, markReadPromise]));
+	event.waitUntil(Promise.all([openOrFocusPromise, markReadPromise, cleanupPromise]));
 });

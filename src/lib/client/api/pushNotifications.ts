@@ -199,3 +199,77 @@ export async function sendTestPush(): Promise<{ success: boolean; message?: stri
 		return { success: false, message };
 	}
 }
+
+function canClearOsNotifications(): boolean {
+	return (
+		typeof window !== 'undefined' &&
+		'serviceWorker' in navigator &&
+		'Notification' in window &&
+		Notification.permission === 'granted'
+	);
+}
+
+async function getSwRegistration(): Promise<ServiceWorkerRegistration | null> {
+	if (!canClearOsNotifications()) return null;
+	try {
+		return (await navigator.serviceWorker.getRegistration()) ?? null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Ferme les notifications OS Android/Desktop associées à une conversation précise
+ * dès que l'utilisateur l'ouvre ou la consulte au premier plan.
+ */
+export async function clearChatOsNotifications(chatId: string): Promise<void> {
+	if (!chatId) return;
+	try {
+		const reg = await getSwRegistration();
+		if (!reg) return;
+		if ('getNotifications' in reg) {
+			const list = await reg.getNotifications({ tag: `chat-${chatId}` });
+			for (const n of list) n.close();
+		}
+		reg.active?.postMessage({ type: 'CLEAR_CHAT_NOTIFICATIONS', chatId });
+	} catch {
+		// Ignorer si non supporté
+	}
+}
+
+/**
+ * Ferme les notifications OS d'activité sociale (likes, commentaires, mentions, abonnements).
+ */
+export async function clearActivityOsNotifications(): Promise<void> {
+	try {
+		const reg = await getSwRegistration();
+		if (!reg) return;
+		if ('getNotifications' in reg) {
+			const [activity, legacy] = await Promise.all([
+				reg.getNotifications({ tag: 'sauce-activity' }),
+				reg.getNotifications({ tag: 'sauce-grouped' })
+			]);
+			for (const n of [...activity, ...legacy]) n.close();
+		}
+		reg.active?.postMessage({ type: 'CLEAR_ACTIVITY_NOTIFICATIONS' });
+	} catch {
+		// Ignorer si non supporté
+	}
+}
+
+/**
+ * Ferme toutes les notifications OS actives de l'application (ex. à la déconnexion).
+ */
+export async function clearAllOsNotifications(): Promise<void> {
+	try {
+		const reg = await getSwRegistration();
+		if (!reg) return;
+		if ('getNotifications' in reg) {
+			const all = await reg.getNotifications();
+			for (const n of all) n.close();
+		}
+		reg.active?.postMessage({ type: 'CLEAR_ALL_NOTIFICATIONS' });
+	} catch {
+		// Ignorer si non supporté
+	}
+}

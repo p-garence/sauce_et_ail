@@ -498,12 +498,15 @@ async function handleIncomingGroupChatMessage(
 						: basePreview.length > 100
 							? `${basePreview.slice(0, 97)}...`
 							: basePreview;
+				const groupName =
+					targetChat.name?.trim() || tServer(locale, 'server.push.chatGroupFallback');
+				const senderLabel = resolvedSender.name || `@${resolvedSender.username}`;
 				void sendPushNotification(p.userId, {
-					title: `${targetChat.name || tServer(locale, 'server.push.chatGroupFallback')} · ${resolvedSender.name || `@${resolvedSender.username}`}`,
-					body: preview,
+					title: groupName,
+					body: `${senderLabel} : ${preview}`,
 					url: `/chat/${targetChat.id}`,
 					tag: `chat-${targetChat.id}`,
-					data: { entityId: targetChat.id, type: 'message' }
+					data: { entityId: targetChat.id, type: 'message', isGroup: true }
 				}).catch(() => {});
 			}
 		}

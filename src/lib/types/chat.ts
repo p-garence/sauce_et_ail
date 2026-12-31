@@ -65,6 +65,8 @@ export type NotificationPayload = {
 	entityId?: string | null;
 	content?: string | null;
 	actionState?: 'pending' | 'accepted' | 'refused' | null;
+	/** Si true, enregistre la notif en base/SSE sans envoyer de push OS (évite un doublon quand un push chat est déjà envoyé). */
+	skipPush?: boolean;
 };
 
 export type MessageStreamEvent = {

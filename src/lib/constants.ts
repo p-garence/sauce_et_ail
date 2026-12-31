@@ -39,22 +39,10 @@ export const EDITOR_FONTS: EditorFont[] = [
 		weight: '400'
 	},
 	{
-		id: 'handwritten',
-		label: 'Attaché',
-		family: '"Caveat", "Brush Script MT", cursive',
-		weight: '700'
-	},
-	{
 		id: 'brush',
 		label: 'Pinceau',
 		family: '"Pacifico", "Brush Script MT", cursive',
 		weight: '400'
-	},
-	{
-		id: 'editorial',
-		label: 'Éditorial',
-		family: '"Playfair Display", Georgia, "Times New Roman", serif',
-		weight: '700'
 	},
 	{
 		id: 'rounded',
@@ -67,12 +55,6 @@ export const EDITOR_FONTS: EditorFont[] = [
 		label: 'BD',
 		family: '"Bangers", Impact, fantasy',
 		weight: '400'
-	},
-	{
-		id: 'mono',
-		label: 'Machine',
-		family: '"Space Mono", ui-monospace, "SF Mono", "Courier New", monospace',
-		weight: '700'
 	}
 ];
 

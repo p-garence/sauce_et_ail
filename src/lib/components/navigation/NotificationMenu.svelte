@@ -23,6 +23,15 @@
 	let isOpen = $state(false);
 	let isLoadingMore = $state(false);
 
+	$effect(() => {
+		if (typeof window !== 'undefined' && page.url.searchParams.get('openNotifs') === '1') {
+			isOpen = true;
+			const cleanUrl = new URL(window.location.href);
+			cleanUrl.searchParams.delete('openNotifs');
+			window.history.replaceState(window.history.state, '', cleanUrl.pathname + cleanUrl.search);
+		}
+	});
+
 	let settings = $derived(page.data.sessionUser?.notificationSettings || {});
 	function isEnabled(type: string) {
 		if (settings.all === false) return false;
