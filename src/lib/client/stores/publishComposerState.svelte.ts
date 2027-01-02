@@ -6,6 +6,7 @@
 
 import { browser } from '$app/env';
 import { generateId } from '#lib/utils/id.ts';
+import { normalizeSensitiveReasons } from '#lib/utils/sensitiveContent.ts';
 import type {
 	EditorCarouselItem,
 	PostDraftDetail,
@@ -49,6 +50,8 @@ export class PublishComposerState {
 	caption = $state('');
 	visibility = $state<PostVisibility>('public');
 	groupId = $state<string | null>(null);
+	isSensitive = $state(false);
+	sensitiveReasons = $state<string[]>([]);
 	customTags = $state<string[]>([]);
 	removedTags = $state<string[]>([]);
 	attachedIconSetId = $state<string | null>(null);
@@ -121,7 +124,9 @@ export class PublishComposerState {
 						align: item.align,
 						videoCrop: item.videoCrop ?? null,
 						videoTrim: item.videoTrim ?? null,
-						videoMuted: Boolean(item.videoMuted)
+						videoMuted: Boolean(item.videoMuted),
+						isSensitive: Boolean(item.isSensitive),
+						sensitiveReasons: Array.isArray(item.sensitiveReasons) ? [...item.sensitiveReasons] : []
 					};
 				})
 			);
@@ -135,6 +140,10 @@ export class PublishComposerState {
 			this.caption = snapshot.caption || '';
 			this.visibility = snapshot.visibility || defaultVisibility;
 			this.groupId = snapshot.groupId || null;
+			this.isSensitive = Boolean(snapshot.isSensitive);
+			this.sensitiveReasons = Array.isArray(snapshot.sensitiveReasons)
+				? [...snapshot.sensitiveReasons]
+				: [];
 			this.customTags = Array.isArray(snapshot.customTags) ? [...snapshot.customTags] : [];
 			this.removedTags = Array.isArray(snapshot.removedTags) ? [...snapshot.removedTags] : [];
 			this.attachedIconSetId = snapshot.attachedIconSetId || null;
@@ -186,7 +195,9 @@ export class PublishComposerState {
 							end: item.videoTrim.end
 						}
 					: null,
-				videoMuted: Boolean(item.videoMuted)
+				videoMuted: Boolean(item.videoMuted),
+				isSensitive: Boolean(item.isSensitive),
+				sensitiveReasons: Array.isArray(item.sensitiveReasons) ? [...item.sensitiveReasons] : []
 			}));
 
 			void saveComposerSnapshot({
@@ -195,6 +206,8 @@ export class PublishComposerState {
 				caption: this.caption,
 				visibility: this.visibility,
 				groupId: this.groupId,
+				isSensitive: this.isSensitive,
+				sensitiveReasons: [...this.sensitiveReasons],
 				customTags: [...this.customTags],
 				removedTags: [...this.removedTags],
 				attachedIconSetId: this.attachedIconSetId,
@@ -225,7 +238,9 @@ export class PublishComposerState {
 			url: item.type !== 'text' ? item.content || '' : '',
 			poster: item.poster,
 			file: null,
-			align: item.align
+			align: item.align,
+			isSensitive: Boolean(item.isSensitive),
+			sensitiveReasons: Array.isArray(item.sensitiveReasons) ? [...item.sensitiveReasons] : []
 		}));
 
 		this.activeDraftId = draft.id;
@@ -234,6 +249,10 @@ export class PublishComposerState {
 		this.caption = draft.caption || '';
 		this.visibility = draft.visibility || 'public';
 		this.groupId = draft.groupId || null;
+		this.isSensitive = Boolean(draft.isSensitive);
+		this.sensitiveReasons = Array.isArray(draft.sensitiveReasons)
+			? [...draft.sensitiveReasons]
+			: [];
 		this.customTags = [...(draft.customTags || [])];
 		this.removedTags = [...(draft.removedTags || [])];
 		this.attachedIconSetId = draft.attachedPackId || null;
@@ -258,6 +277,14 @@ export class PublishComposerState {
 			this.items = [createEmptyTextItem('left')];
 			this.currentIndex = 0;
 		} else {
+			if (nextItems.length === 1 && nextItems[0].isSensitive) {
+				this.isSensitive = true;
+				this.sensitiveReasons = normalizeSensitiveReasons([
+					...this.sensitiveReasons,
+					...(nextItems[0].sensitiveReasons ?? [])
+				]);
+				nextItems[0] = { ...nextItems[0], isSensitive: false, sensitiveReasons: [] };
+			}
 			this.items = nextItems;
 			if (this.currentIndex >= nextItems.length) {
 				this.currentIndex = nextItems.length - 1;
@@ -275,9 +302,16 @@ export class PublishComposerState {
 		const files: File[] = [];
 
 		for (const item of this.items) {
+			const slideSensitive = item.isSensitive
+				? {
+						isSensitive: true,
+						sensitiveReasons: Array.isArray(item.sensitiveReasons) ? [...item.sensitiveReasons] : []
+					}
+				: {};
+
 			if (item.type === 'text') {
 				if (item.text.trim() !== '') {
-					layout.push({ type: 'text', text: item.text, align: item.align });
+					layout.push({ type: 'text', text: item.text, align: item.align, ...slideSensitive });
 				}
 			} else if (item.file) {
 				layout.push({
@@ -297,7 +331,8 @@ export class PublishComposerState {
 								videoTrim: { start: item.videoTrim.start, end: item.videoTrim.end }
 							}
 						: {}),
-					...(item.type === 'video' && item.videoMuted ? { videoMuted: true } : {})
+					...(item.type === 'video' && item.videoMuted ? { videoMuted: true } : {}),
+					...slideSensitive
 				});
 				files.push(item.file);
 			} else if (item.url && item.url.startsWith('/media/')) {
@@ -305,7 +340,8 @@ export class PublishComposerState {
 					type: 'existing_media',
 					url: item.url,
 					mediaType: item.type === 'video' ? 'video' : 'image',
-					poster: item.poster
+					poster: item.poster,
+					...slideSensitive
 				});
 			}
 		}
@@ -343,6 +379,8 @@ export class PublishComposerState {
 		this.caption = '';
 		this.visibility = visibility;
 		this.groupId = null;
+		this.isSensitive = false;
+		this.sensitiveReasons = [];
 		this.customTags = [];
 		this.removedTags = [];
 		this.attachedIconSetId = null;

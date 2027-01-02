@@ -6,9 +6,23 @@
 <!-- src/lib/components/VideoPlayer.svelte -->
 <script lang="ts">
 	import type { PostData } from '#lib/types/index.ts';
+	import SensitiveOverlay from './SensitiveOverlay.svelte';
+	import {
+		getPostPreviewSensitiveReasons,
+		isPostPreviewSensitive
+	} from '#lib/utils/sensitiveContent.ts';
 
 	// Svelte 5 : récupération des props
 	let { post }: { post: PostData } = $props();
+
+	let isSensitiveRevealed = $state(false);
+	let isMasked = $derived(isPostPreviewSensitive(post) && !isSensitiveRevealed);
+	let sensitiveReasons = $derived(getPostPreviewSensitiveReasons(post));
+
+	$effect(() => {
+		void post.id;
+		isSensitiveRevealed = false;
+	});
 
 	let videoMedia = $derived(post.mediaUrls && post.mediaUrls.length > 0 ? post.mediaUrls[0] : null);
 	let videoUrl = $derived(videoMedia?.content || '');
@@ -24,7 +38,7 @@
 
 	// Svelte 5 : effet pour l'IntersectionObserver (remplace onMount)
 	$effect(() => {
-		if (!videoElement) return;
+		if (!videoElement || isMasked) return;
 
 		const observer = new IntersectionObserver(
 			(entries) => {
@@ -71,27 +85,35 @@
 
 <!-- Le conteneur prend toute la place du parent -->
 <div class="video-container" onclick={togglePlay} aria-hidden="true">
-	<!-- 
-		muted est obligatoire pour l'autoplay sur les navigateurs modernes.
-		preload="metadata" économise la data si la vidéo n'est pas encore visible.
-	-->
-	<video
-		bind:this={videoElement}
-		src={videoUrl}
-		poster={videoPoster || undefined}
-		loop
-		muted
-		playsinline
-		preload={isVisible ? 'auto' : 'metadata'}
-	></video>
+	{#if isMasked}
+		<SensitiveOverlay
+			reasons={sensitiveReasons}
+			variant="video"
+			onReveal={() => (isSensitiveRevealed = true)}
+		/>
+	{:else}
+		<!-- 
+			muted est obligatoire pour l'autoplay sur les navigateurs modernes.
+			preload="metadata" économise la data si la vidéo n'est pas encore visible.
+		-->
+		<video
+			bind:this={videoElement}
+			src={videoUrl}
+			poster={videoPoster || undefined}
+			loop
+			muted
+			playsinline
+			preload={isVisible ? 'auto' : 'metadata'}
+		></video>
 
-	<!-- Interface superposée -->
-	<div class="overlay">
-		<div class="info">
-			<h3>{post.author.name || post.author.username}</h3>
-			<p>{post.content}</p>
+		<!-- Interface superposée -->
+		<div class="overlay">
+			<div class="info">
+				<h3>{post.author.name || post.author.username}</h3>
+				<p>{post.content}</p>
+			</div>
 		</div>
-	</div>
+	{/if}
 </div>
 
 <style>

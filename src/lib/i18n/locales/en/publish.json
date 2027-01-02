@@ -7,7 +7,6 @@
 		"addTextPanel": "Add text panel",
 		"captionPlaceholder": "Add a caption (optional)...",
 		"visibilityLabel": "Visibility",
-		"privateInstanceNote": "Since this instance is set to private mode, new posts cannot be public.",
 		"privateProfileNote": "Your profile is currently private: this public post will only be visible to your followers until you switch your profile back to public.",
 		"publishing": "Publishing...",
 		"publish": "Publish",
@@ -274,5 +273,20 @@
 		"replySent": "Message sent!",
 		"replySendError": "Error while sending",
 		"confirmDelete": "Delete this story?"
+	},
+	"sensitive": {
+		"togglePost": "Hide entire post (sensitive content)",
+		"toggleSlide": "Hide panel {index} (sensitive content)",
+		"postAlreadyMaskedHint": "The entire post is already hidden behind a sensitive content warning.",
+		"suggestionsLabel": "Suggested reasons",
+		"inputPlaceholder": "Add a reason (e.g. Nudity, Spoiler...)",
+		"addReason": "Add",
+		"removeReasonAria": "Remove reason {reason}",
+		"presets": {
+			"nudity": "Nudity",
+			"violence": "Violence",
+			"spoiler": "Spoiler",
+			"flashingLights": "Flashing lights"
+		}
 	}
 }

@@ -7,6 +7,7 @@ import { db } from '#lib/server/db/index.ts';
 import { posts, hiddenPosts, postViews } from '#lib/server/db/schema/index.ts';
 import { and, eq, not, exists, type SQL } from 'drizzle-orm';
 import type { CarouselItem, PostData, AttachedAssetPack } from '#lib/types/index.ts';
+import { normalizeSensitiveReasons } from '#lib/utils/sensitiveContent.ts';
 import { canSeePostSql } from '#lib/server/permissions/index.ts';
 import type { DbPostRow } from './types';
 
@@ -80,6 +81,8 @@ export function formatPosts(
 			postType: post.postType,
 			mediaUrls: (post.mediaUrls as CarouselItem[] | null) || [],
 			visibility: post.visibility,
+			isSensitive: Boolean(post.isSensitive),
+			sensitiveReasons: normalizeSensitiveReasons(post.sensitiveReasons),
 			attachedPackId: post.attachedPackId ?? null,
 			attachedPack,
 			likesCount: post.likesCount,

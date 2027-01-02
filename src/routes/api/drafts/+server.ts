@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireApiSession } from '#lib/server/auth.ts';
 import { listUserDrafts, saveUserDraft } from '#lib/server/drafts.ts';
+import { normalizeSensitiveState } from '#lib/utils/sensitiveContent.ts';
 import type { PostVisibility, PublishLayoutItem } from '#lib/types/index.ts';
 
 export const GET: RequestHandler = async ({ request }) => {
@@ -21,6 +22,10 @@ export const POST: RequestHandler = async ({ request }) => {
 		const visibility = ((formData.get('visibility') as string) || 'public') as PostVisibility;
 		const groupId = (formData.get('groupId') as string)?.trim() || null;
 		const attachedPackId = (formData.get('attachedPackId') as string)?.trim() || null;
+		const sensitive = normalizeSensitiveState(
+			formData.get('isSensitive'),
+			formData.get('sensitiveReasons')
+		);
 
 		const layoutRaw = (formData.get('layout') as string) || '[]';
 		const customTagsRaw = (formData.get('customTags') as string) || '[]';
@@ -41,7 +46,9 @@ export const POST: RequestHandler = async ({ request }) => {
 			groupId,
 			layout: Array.isArray(layout) ? layout : [],
 			files,
-			attachedPackId
+			attachedPackId,
+			isSensitive: sensitive.isSensitive,
+			sensitiveReasons: sensitive.sensitiveReasons
 		});
 
 		const drafts = await listUserDrafts(session.user.id);

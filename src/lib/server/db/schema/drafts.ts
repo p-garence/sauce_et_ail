@@ -3,7 +3,7 @@
  * @description Table des brouillons de publications utilisateur.
  */
 
-import { pgTable, uuid, text, timestamp, jsonb, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, timestamp, jsonb, boolean, index } from 'drizzle-orm/pg-core';
 import { user } from './auth';
 import { assetPacks } from './assetPacks';
 import { postVisibilityEnum } from './enums';
@@ -22,6 +22,8 @@ export const postDrafts = pgTable(
 		removedTags: jsonb('removed_tags').$type<string[]>().default([]).notNull(),
 		visibility: postVisibilityEnum('visibility').default('public').notNull(),
 		groupId: text('group_id'),
+		isSensitive: boolean('is_sensitive').default(false).notNull(),
+		sensitiveReasons: jsonb('sensitive_reasons').$type<string[]>().default([]).notNull(),
 		attachedPackId: uuid('attached_pack_id').references(() => assetPacks.id, {
 			onDelete: 'set null'
 		}),

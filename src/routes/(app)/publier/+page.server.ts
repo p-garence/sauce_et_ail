@@ -8,6 +8,7 @@ import { getTrendingTags } from '#lib/server/tags.ts';
 import { getInstanceSettings } from '#lib/server/instance/instanceSettings.ts';
 import { getOwnedAssetPackById, listUserOwnedAssetPacks } from '#lib/server/assetPacks/index.ts';
 import { parseTagsInput } from '#lib/utils/validation.ts';
+import { normalizeSensitiveState } from '#lib/utils/sensitiveContent.ts';
 
 export const load: PageServerLoad = async ({ parent, url }) => {
 	const { sessionUser } = await parent();
@@ -50,6 +51,10 @@ export const actions: Actions = {
 
 			const attachedPackId = (formData.get('attachedPackId') as string)?.trim() || null;
 			const draftId = (formData.get('draftId') as string)?.trim() || null;
+			const sensitive = normalizeSensitiveState(
+				formData.get('isSensitive'),
+				formData.get('sensitiveReasons')
+			);
 
 			const layoutJson = formData.get('layout') as string;
 			const layout = JSON.parse(layoutJson || '[]') as PublishLayoutItem[];
@@ -64,7 +69,9 @@ export const actions: Actions = {
 				layout,
 				files,
 				attachedPackId,
-				draftId
+				draftId,
+				isSensitive: sensitive.isSensitive,
+				sensitiveReasons: sensitive.sensitiveReasons
 			});
 		} catch (error) {
 			if (isRedirect(error)) throw error;

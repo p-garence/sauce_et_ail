@@ -298,5 +298,10 @@
 		"confirmRequest": "Confirmer",
 		"postsOfTitle": "Publications de {name}",
 		"likesOfTitle": "J'aime de {name}"
+	},
+	"sensitive": {
+		"title": "Contenu sensible",
+		"reveal": "Voir le contenu",
+		"hide": "Masquer"
 	}
 }

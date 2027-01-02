@@ -48,6 +48,7 @@
 	import CarouselSlideEditor from '#lib/components/post/editor/CarouselSlideEditor.svelte';
 	import CarouselThumbnailsBar from '#lib/components/post/editor/CarouselThumbnailsBar.svelte';
 	import PostTagsEditor from '#lib/components/post/editor/PostTagsEditor.svelte';
+	import SensitiveContentEditor from '#lib/components/post/editor/SensitiveContentEditor.svelte';
 	import DraftToolbar from '#lib/components/post/editor/DraftToolbar.svelte';
 	import { t } from '#lib/i18n/index.ts';
 
@@ -339,6 +340,8 @@
 			formData.set('attachedPackId', attachedIconSet?.id || attachedEmojiSet?.id || '');
 			formData.set('customTags', JSON.stringify(publishComposer.customTags));
 			formData.set('removedTags', JSON.stringify(publishComposer.removedTags));
+			formData.set('isSensitive', String(publishComposer.isSensitive));
+			formData.set('sensitiveReasons', JSON.stringify(publishComposer.sensitiveReasons));
 			formData.set('layout', JSON.stringify(layout));
 
 			for (const file of files) {
@@ -500,6 +503,8 @@
 					formData.set('groupId', publishComposer.groupId);
 				}
 				formData.set('tags', JSON.stringify(allActiveTags));
+				formData.set('isSensitive', String(publishComposer.isSensitive));
+				formData.set('sensitiveReasons', JSON.stringify(publishComposer.sensitiveReasons));
 
 				// Mode arrière-plan pour les vidéos ou gros fichiers (> 5 Mo)
 				if (shouldUseBackgroundPublish(publishComposer.items)) {
@@ -590,6 +595,34 @@
 					onAddText={postEditor.addTextPanel}
 				/>
 
+				{#if publishComposer.items[publishComposer.currentIndex] && publishComposer.items.length > 1}
+					<div class="slide-sensitive-section">
+						<SensitiveContentEditor
+							compact
+							disabled={publishComposer.isSensitive}
+							label={t('publish.sensitive.toggleSlide', {
+								index: publishComposer.currentIndex + 1
+							})}
+							hint={publishComposer.isSensitive ? t('publish.sensitive.postAlreadyMaskedHint') : ''}
+							bind:isSensitive={
+								() => Boolean(publishComposer.items[publishComposer.currentIndex]?.isSensitive),
+								(v) => {
+									const target = publishComposer.items[publishComposer.currentIndex];
+									if (target) target.isSensitive = v;
+								}
+							}
+							bind:reasons={
+								() => publishComposer.items[publishComposer.currentIndex]?.sensitiveReasons ?? [],
+								(v) => {
+									const target = publishComposer.items[publishComposer.currentIndex];
+									if (target) target.sensitiveReasons = v;
+								}
+							}
+							onchange={() => publishComposer.schedulePersist(true)}
+						/>
+					</div>
+				{/if}
+
 				<div class="caption-section">
 					<MentionSuggestions
 						bind:this={captionMentionRef}
@@ -626,6 +659,15 @@
 				trendingTags={data.trendingTags}
 			/>
 
+			<div class="post-sensitive-section">
+				<SensitiveContentEditor
+					bind:isSensitive={publishComposer.isSensitive}
+					bind:reasons={publishComposer.sensitiveReasons}
+					label={t('publish.sensitive.togglePost')}
+					onchange={() => publishComposer.schedulePersist(true)}
+				/>
+			</div>
+
 			<div class="settings-section">
 				<div class="setting-row">
 					<span class="label-title">
@@ -645,11 +687,7 @@
 					{/key}
 				</div>
 
-				{#if !isPublicInstance}
-					<p class="private-instance-note">
-						{t('publish.page.privateInstanceNote')}
-					</p>
-				{:else if page.data.sessionUser?.profileVisibility?.isPublicProfile === false && publishComposer.visibility === 'public'}
+				{#if isPublicInstance && page.data.sessionUser?.profileVisibility?.isPublicProfile === false && publishComposer.visibility === 'public'}
 					<p class="private-instance-note">
 						{t('publish.page.privateProfileNote')}
 					</p>
@@ -934,5 +972,11 @@
 		background: var(--danger-hover);
 		color: var(--text-on-accent);
 		border: 1px solid var(--danger);
+	}
+	.slide-sensitive-section {
+		padding: 10px 14px 0;
+	}
+	.post-sensitive-section {
+		padding: 12px 14px 0;
 	}
 </style>

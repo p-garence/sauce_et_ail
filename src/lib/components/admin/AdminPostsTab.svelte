@@ -17,6 +17,7 @@
 	import FormattedDate from '#lib/components/ui/FormattedDate.svelte';
 	import ActionMenu from '#lib/components/ui/ActionMenu.svelte';
 	import LoadMoreFooter from '#lib/components/ui/LoadMoreFooter.svelte';
+	import AdminSensitiveModal from '#lib/components/admin/AdminSensitiveModal.svelte';
 	import type { MenuAction } from '#lib/types/index.ts';
 	import { formatUserHandle } from '#lib/utils/handle.ts';
 	import { t } from '#lib/i18n/index.ts';
@@ -32,6 +33,8 @@
 		content: string | null;
 		author?: AdminPostAuthor | null;
 		isSystem?: boolean;
+		isSensitive?: boolean;
+		sensitiveReasons?: string[];
 		mediaUrls?: unknown;
 		canView?: boolean;
 		visibility: string;
@@ -58,6 +61,7 @@
 
 	let hiddenActionForm = $state<HTMLFormElement>();
 	let selectedPostId = $state('');
+	let sensitiveModalPost = $state<AdminPostItem | null>(null);
 
 	function submitAction(postId: string, confirmMessage?: string) {
 		if (confirmMessage && !confirm(confirmMessage)) return;
@@ -77,6 +81,12 @@
 				}
 			});
 		}
+		list.push({
+			label: t('admin.posts.actionSensitive'),
+			onClick: () => {
+				sensitiveModalPost = post;
+			}
+		});
 		list.push({
 			label: t('admin.posts.actionDelete'),
 			variant: 'danger',
@@ -196,6 +206,13 @@
 										{t('admin.posts.mediaCount', { count: post.mediaUrls.length })}
 									</span>
 								{/if}
+								{#if post.isSensitive}
+									<span class="badge badge-sensitive">
+										{t('admin.posts.sensitiveBadge')}{post.sensitiveReasons?.length
+											? ` : ${post.sensitiveReasons.join(', ')}`
+											: ''}
+									</span>
+								{/if}
 							{:else}
 								<div class="private-content-warning">
 									<span class="badge badge-private">{t('admin.posts.privateBadge')}</span>
@@ -237,6 +254,21 @@
 		allLoadedText={t('admin.posts.allLoaded', { count: postsList.length })}
 		onLoadMore={loadMorePosts}
 	/>
+
+	<AdminSensitiveModal
+		open={Boolean(sensitiveModalPost)}
+		postId={sensitiveModalPost?.id ?? ''}
+		initialSensitive={Boolean(sensitiveModalPost?.isSensitive)}
+		initialReasons={sensitiveModalPost?.sensitiveReasons ?? []}
+		onClose={() => (sensitiveModalPost = null)}
+		onSaved={({ isSensitive: nextSensitive, sensitiveReasons: nextReasons }) => {
+			if (!sensitiveModalPost) return;
+			const targetId = sensitiveModalPost.id;
+			postsList = postsList.map((p) =>
+				p.id === targetId ? { ...p, isSensitive: nextSensitive, sensitiveReasons: nextReasons } : p
+			);
+		}}
+	/>
 </section>
 
 <style>
@@ -257,6 +289,13 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
+	}
+
+	.badge-sensitive {
+		background: var(--warning-soft);
+		color: var(--warning-text);
+		border: 1px solid var(--warning-border);
+		margin-left: 4px;
 	}
 
 	.private-content-warning {

@@ -37,6 +37,8 @@ export const posts = pgTable(
 		visibility: postVisibilityEnum('visibility').default('public').notNull(),
 		commentVisibility: commentVisibilityEnum('comment_visibility').default('inherit').notNull(),
 		groupId: text('group_id'),
+		isSensitive: boolean('is_sensitive').default(false).notNull(),
+		sensitiveReasons: jsonb('sensitive_reasons').$type<string[]>().default([]).notNull(),
 		expiresAt: timestamp('expires_at'),
 		isFederated: boolean('is_federated').default(false).notNull(),
 		isSystem: boolean('is_system').default(false).notNull(),

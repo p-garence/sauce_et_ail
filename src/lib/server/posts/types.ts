@@ -12,6 +12,8 @@ export interface DbPostRow {
 	mediaUrls: unknown;
 	visibility: PostVisibility;
 	groupId: string | null;
+	isSensitive?: boolean;
+	sensitiveReasons?: unknown;
 	likesCount: number;
 	commentsCount: number;
 	createdAt: Date;

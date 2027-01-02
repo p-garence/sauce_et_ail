@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import { requireApiSession } from '#lib/server/auth.ts';
 import { enqueueAsyncPublish } from '#lib/server/publishJobs.ts';
 import { parseTagsInput } from '#lib/utils/validation.ts';
+import { normalizeSensitiveState } from '#lib/utils/sensitiveContent.ts';
 import type { PostVisibility, PublishLayoutItem } from '#lib/types/index.ts';
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -17,6 +18,10 @@ export const POST: RequestHandler = async ({ request }) => {
 		const groupId = (formData.get('groupId') as string)?.trim() || null;
 		const attachedPackId = (formData.get('attachedPackId') as string)?.trim() || null;
 		const draftId = (formData.get('draftId') as string)?.trim() || null;
+		const sensitive = normalizeSensitiveState(
+			formData.get('isSensitive'),
+			formData.get('sensitiveReasons')
+		);
 
 		const layoutJson = (formData.get('layout') as string) || '[]';
 		const layout = JSON.parse(layoutJson) as PublishLayoutItem[];
@@ -31,7 +36,9 @@ export const POST: RequestHandler = async ({ request }) => {
 			layout,
 			files: rawFiles,
 			attachedPackId,
-			draftId
+			draftId,
+			isSensitive: sensitive.isSensitive,
+			sensitiveReasons: sensitive.sensitiveReasons
 		});
 
 		return json({ success: true, jobId: job.id }, { status: 202 });

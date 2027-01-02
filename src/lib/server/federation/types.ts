@@ -43,6 +43,8 @@ export interface FederatedPostMediaItem {
 	content: string;
 	poster?: string;
 	align?: 'left' | 'center' | 'right';
+	isSensitive?: boolean;
+	sensitiveReasons?: string[];
 }
 
 export interface FederatedAssetPackPayload {
@@ -66,6 +68,8 @@ export interface FederatedPostItem {
 	content: string | null;
 	postType: string;
 	mediaUrls: FederatedPostMediaItem[] | null;
+	isSensitive?: boolean;
+	sensitiveReasons?: string[];
 	attachedPack?: FederatedAssetPackPayload | null;
 	tags: string[];
 	likesCount: number;

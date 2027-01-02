@@ -21,11 +21,13 @@
 		extractHashtagsFromPost
 	} from '#lib/client/stores/postEditor.svelte.ts';
 	import { clearMainFeedState } from '#lib/client/stores/feedMemory.svelte.ts';
+	import { clearProfileState } from '#lib/client/stores/profileMemory.svelte.ts';
 	import {
 		shouldUseBackgroundPublish,
 		startBackgroundPostUpdate
 	} from '#lib/client/stores/backgroundPublish.svelte.ts';
 	import { generateId } from '#lib/utils/id.ts';
+	import { normalizeSensitiveReasons } from '#lib/utils/sensitiveContent.ts';
 	import PageHeader from '#lib/components/navigation/PageHeader.svelte';
 	import MentionSuggestions from '#lib/components/ui/MentionSuggestions.svelte';
 	import Icon from '#lib/components/ui/Icon.svelte';
@@ -35,6 +37,7 @@
 	import CarouselSlideEditor from '#lib/components/post/editor/CarouselSlideEditor.svelte';
 	import CarouselThumbnailsBar from '#lib/components/post/editor/CarouselThumbnailsBar.svelte';
 	import PostTagsEditor from '#lib/components/post/editor/PostTagsEditor.svelte';
+	import SensitiveContentEditor from '#lib/components/post/editor/SensitiveContentEditor.svelte';
 	import { t } from '#lib/i18n/index.ts';
 	let videoCropModalPromise: Promise<
 		typeof import('#lib/components/post/editor/VideoCropModal.svelte')
@@ -61,6 +64,8 @@
 				content?: string;
 				mediaUrls?: DbCarouselItem[];
 				visibility: PostVisibility;
+				isSensitive?: boolean;
+				sensitiveReasons?: string[];
 				tags?: string[];
 				attachedPack?: AssetPackSummary | null;
 			};
@@ -150,7 +155,9 @@
 			text: item.type === 'text' ? item.content : '',
 			url: item.type !== 'text' ? item.content : '',
 			isUploading: false,
-			align: item.align || (media.length === 1 && item.type === 'text' ? 'left' : 'center')
+			align: item.align || (media.length === 1 && item.type === 'text' ? 'left' : 'center'),
+			isSensitive: Boolean(item.isSensitive),
+			sensitiveReasons: Array.isArray(item.sensitiveReasons) ? [...item.sensitiveReasons] : []
 		}));
 	}
 
@@ -158,6 +165,29 @@
 	let currentIndex = $state(0);
 	let caption = $state(untrack(() => data.post.content || ''));
 	let visibility = $state<PostVisibility>(untrack(() => data.post.visibility));
+
+	const initialSingleSlideSensitive = untrack(
+		() => items.length === 1 && Boolean(items[0]?.isSensitive)
+	);
+	let isSensitive = $state(
+		untrack(() => Boolean(data.post.isSensitive) || initialSingleSlideSensitive)
+	);
+	let sensitiveReasons = $state<string[]>(
+		untrack(() => {
+			const postReasons = Array.isArray(data.post.sensitiveReasons)
+				? data.post.sensitiveReasons
+				: [];
+			const slideReasons =
+				initialSingleSlideSensitive && Array.isArray(items[0]?.sensitiveReasons)
+					? items[0].sensitiveReasons
+					: [];
+			if (initialSingleSlideSensitive && items[0]) {
+				items[0].isSensitive = false;
+				items[0].sensitiveReasons = [];
+			}
+			return normalizeSensitiveReasons([...postReasons, ...slideReasons]);
+		})
+	);
 	let errorMessage = $state('');
 	let isSimpleText = $derived(items.length === 1 && items[0].type === 'text');
 
@@ -208,8 +238,19 @@
 				}
 			];
 			currentIndex = 0;
-		} else if (currentIndex >= items.length) {
-			currentIndex = items.length - 1;
+		} else {
+			if (items.length === 1 && items[0].isSensitive) {
+				isSensitive = true;
+				sensitiveReasons = normalizeSensitiveReasons([
+					...sensitiveReasons,
+					...(items[0].sensitiveReasons ?? [])
+				]);
+				items[0].isSensitive = false;
+				items[0].sensitiveReasons = [];
+			}
+			if (currentIndex >= items.length) {
+				currentIndex = items.length - 1;
+			}
 		}
 	}
 
@@ -253,11 +294,20 @@
 				isSaving = true;
 
 				let layout = items.map((item) => {
+					const slideSensitive = item.isSensitive
+						? {
+								isSensitive: true,
+								sensitiveReasons: Array.isArray(item.sensitiveReasons)
+									? [...item.sensitiveReasons]
+									: []
+							}
+						: {};
 					if (item.type === 'text') {
 						return {
 							type: 'text',
 							content: item.text,
-							align: item.align || (isSimpleText ? 'left' : 'center')
+							align: item.align || (isSimpleText ? 'left' : 'center'),
+							...slideSensitive
 						};
 					}
 					if (item.file) {
@@ -265,10 +315,11 @@
 							type: 'media',
 							videoCrop: item.videoCrop ?? null,
 							videoTrim: item.videoTrim ?? null,
-							videoMuted: Boolean(item.videoMuted)
+							videoMuted: Boolean(item.videoMuted),
+							...slideSensitive
 						};
 					}
-					return { type: item.type, content: item.url };
+					return { type: item.type, content: item.url, ...slideSensitive };
 				});
 
 				if (
@@ -288,6 +339,8 @@
 				targetFormData.set('attachedPackId', attachedIconSet?.id || attachedEmojiSet?.id || '');
 				targetFormData.set('visibility', visibility);
 				targetFormData.set('tags', JSON.stringify(allActiveTags));
+				targetFormData.set('isSensitive', String(isSensitive));
+				targetFormData.set('sensitiveReasons', JSON.stringify(sensitiveReasons));
 				targetFormData.delete('media');
 
 				let hasLocalVideo = false;
@@ -320,6 +373,9 @@
 				return async ({ result, update }) => {
 					if (result.type === 'success') {
 						clearMainFeedState();
+						if (page.data.sessionUser?.username) {
+							clearProfileState(page.data.sessionUser.username, 'posts');
+						}
 						await invalidateAll();
 						const hasNavigated = sessionStorage.getItem('app_navigated') === 'true';
 						if (hasNavigated) {
@@ -372,6 +428,29 @@
 					onAddText={postEditor.addTextPanel}
 				/>
 
+				{#if items[currentIndex] && items.length > 1}
+					<div class="slide-sensitive-section">
+						<SensitiveContentEditor
+							compact
+							disabled={isSensitive}
+							label={t('publish.sensitive.toggleSlide', { index: currentIndex + 1 })}
+							hint={isSensitive ? t('publish.sensitive.postAlreadyMaskedHint') : ''}
+							bind:isSensitive={
+								() => Boolean(items[currentIndex].isSensitive),
+								(v) => {
+									items[currentIndex].isSensitive = v;
+								}
+							}
+							bind:reasons={
+								() => items[currentIndex].sensitiveReasons ?? [],
+								(v) => {
+									items[currentIndex].sensitiveReasons = v;
+								}
+							}
+						/>
+					</div>
+				{/if}
+
 				<div class="caption-section">
 					<MentionSuggestions
 						bind:this={captionMentionRef}
@@ -407,6 +486,14 @@
 				activeTags={allActiveTags}
 				trendingTags={data.trendingTags}
 			/>
+
+			<div class="post-sensitive-section">
+				<SensitiveContentEditor
+					bind:isSensitive
+					bind:reasons={sensitiveReasons}
+					label={t('publish.sensitive.togglePost')}
+				/>
+			</div>
 		</form>
 	</main>
 </div>
@@ -550,5 +637,13 @@
 		justify-content: flex-start;
 		gap: 8px;
 		margin-top: 6px;
+	}
+
+	.slide-sensitive-section {
+		padding: 10px 16px 0;
+	}
+
+	.post-sensitive-section {
+		padding: 12px 16px 20px;
 	}
 </style>

@@ -24,6 +24,20 @@ import {
 } from '#lib/server/media/index.ts';
 import { getInstanceSettings } from '#lib/server/instance/instanceSettings.ts';
 import { isValidUuid } from '#lib/utils/validation.ts';
+import { normalizeSensitiveReasons, normalizeSensitiveState } from '#lib/utils/sensitiveContent.ts';
+
+function applyDraftSlideSensitivity(
+	slide: CarouselItem,
+	rawSensitive: unknown,
+	rawReasons: unknown
+): CarouselItem {
+	const { isSensitive, sensitiveReasons } = normalizeSensitiveState(rawSensitive, rawReasons);
+	if (!isSensitive) {
+		const { isSensitive: _s, sensitiveReasons: _r, ...clean } = slide;
+		return clean;
+	}
+	return { ...slide, isSensitive: true, sensitiveReasons };
+}
 
 export interface SavePostDraftInput {
 	draftId?: string | null;
@@ -36,6 +50,8 @@ export interface SavePostDraftInput {
 	layout: PublishLayoutItem[];
 	files: File[];
 	attachedPackId?: string | null;
+	isSensitive?: boolean;
+	sensitiveReasons?: string[];
 }
 
 const VALID_VISIBILITIES: PostVisibility[] = ['public', 'followers', 'group', 'private', 'network'];
@@ -72,6 +88,8 @@ function toDraftDetail(row: typeof postDrafts.$inferSelect): PostDraftDetail {
 		removedTags: (row.removedTags as string[] | null) || [],
 		visibility: row.visibility as PostVisibility,
 		groupId: row.groupId || null,
+		isSensitive: Boolean(row.isSensitive),
+		sensitiveReasons: normalizeSensitiveReasons(row.sensitiveReasons),
 		attachedPackId: row.attachedPackId || null,
 		createdAt: row.createdAt.toISOString(),
 		updatedAt: row.updatedAt.toISOString()
@@ -205,11 +223,17 @@ export async function saveUserDraft(input: SavePostDraftInput): Promise<PostDraf
 	try {
 		for (const item of layout || []) {
 			if (item.type === 'text') {
-				finalCarousel.push({
-					type: 'text',
-					content: item.text || '',
-					align: item.align
-				});
+				finalCarousel.push(
+					applyDraftSlideSensitivity(
+						{
+							type: 'text',
+							content: item.text || '',
+							align: item.align
+						},
+						item.isSensitive,
+						item.sensitiveReasons
+					)
+				);
 			} else if (item.type === 'media') {
 				const file = files[fileIndex++];
 				if (!file || file.size === 0) continue;
@@ -218,7 +242,9 @@ export async function saveUserDraft(input: SavePostDraftInput): Promise<PostDraf
 					videoCrop: item.videoCrop,
 					videoTrim: item.videoTrim
 				});
-				finalCarousel.push(saved);
+				finalCarousel.push(
+					applyDraftSlideSensitivity(saved, item.isSensitive, item.sensitiveReasons)
+				);
 				newlyUploadedMedia.push(saved);
 
 				if (usage) {
@@ -235,7 +261,13 @@ export async function saveUserDraft(input: SavePostDraftInput): Promise<PostDraf
 				if (!verified) {
 					throw new Error('Média existant introuvable ou non autorisé dans ce brouillon.');
 				}
-				finalCarousel.push(verified);
+				finalCarousel.push(
+					applyDraftSlideSensitivity(
+						verified,
+						item.isSensitive ?? verified.isSensitive,
+						item.sensitiveReasons ?? verified.sensitiveReasons
+					)
+				);
 			}
 		}
 
@@ -255,6 +287,8 @@ export async function saveUserDraft(input: SavePostDraftInput): Promise<PostDraf
 			new Set(removedTags.map((t) => t.trim().toLowerCase()).filter(Boolean))
 		);
 
+		const draftSensitive = normalizeSensitiveState(input.isSensitive, input.sensitiveReasons);
+
 		let savedRow: typeof postDrafts.$inferSelect;
 		if (existingDraft) {
 			const [updated] = await db
@@ -266,6 +300,8 @@ export async function saveUserDraft(input: SavePostDraftInput): Promise<PostDraf
 					removedTags: cleanRemovedTags,
 					visibility,
 					groupId: validatedGroupId,
+					isSensitive: draftSensitive.isSensitive,
+					sensitiveReasons: draftSensitive.sensitiveReasons,
 					attachedPackId: validatedAttachedPackId,
 					updatedAt: new Date()
 				})
@@ -290,6 +326,8 @@ export async function saveUserDraft(input: SavePostDraftInput): Promise<PostDraf
 					removedTags: cleanRemovedTags,
 					visibility,
 					groupId: validatedGroupId,
+					isSensitive: draftSensitive.isSensitive,
+					sensitiveReasons: draftSensitive.sensitiveReasons,
 					attachedPackId: validatedAttachedPackId
 				})
 				.returning();

@@ -6,6 +6,7 @@ import { listUserOwnedAssetPacks } from '#lib/server/assetPacks/index.ts';
 import type { PageServerLoad, Actions } from './$types';
 import type { CarouselItem } from '#lib/types/index.ts';
 import { isValidUuid, parseTagsInput } from '#lib/utils/validation.ts';
+import { normalizeSensitiveReasons, normalizeSensitiveState } from '#lib/utils/sensitiveContent.ts';
 import { getPostForEditing, updatePublishedPost } from '#lib/server/posts/index.ts';
 
 export const load: PageServerLoad = async ({ params, parent }) => {
@@ -40,6 +41,8 @@ export const load: PageServerLoad = async ({ params, parent }) => {
 			mediaUrls: (post.mediaUrls as CarouselItem[] | null) || [],
 			visibility: post.visibility,
 			groupId: post.groupId,
+			isSensitive: Boolean(post.isSensitive),
+			sensitiveReasons: normalizeSensitiveReasons(post.sensitiveReasons),
 			attachedPackId: post.attachedPackId ?? null,
 			attachedPack: post.attachedPack ?? null,
 			tags: tagsMap[post.id] || []
@@ -65,6 +68,10 @@ export const actions: Actions = {
 		const rawAttachedPackId = (formData.get('attachedPackId') as string)?.trim() || null;
 		const rawVisibility = formData.get('visibility') as string;
 		const rawGroupId = (formData.get('groupId') as string)?.trim() || null;
+		const sensitive = normalizeSensitiveState(
+			formData.get('isSensitive'),
+			formData.get('sensitiveReasons')
+		);
 
 		const layoutJson = formData.get('layout') as string;
 		let layout = [];
@@ -88,7 +95,9 @@ export const actions: Actions = {
 				groupId: rawGroupId,
 				layout,
 				files,
-				attachedPackId: rawAttachedPackId
+				attachedPackId: rawAttachedPackId,
+				isSensitive: sensitive.isSensitive,
+				sensitiveReasons: sensitive.sensitiveReasons
 			});
 
 			return { success: true };

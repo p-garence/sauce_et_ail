@@ -109,4 +109,77 @@ test.describe.serial('Création de Posts et Affichage Individuel', () => {
 		// On attend que le chargement soit fini
 		await expect(page.locator('button:has-text("Publication...")')).toBeHidden();
 	});
+
+	test('6. Panneau contenu sensible (création, révélation et désactivation en édition)', async () => {
+		const secretText = `Contenu masqué E2E ${Date.now()}`;
+		await page.goto('/publier');
+
+		await page.fill('.text-slide-input', secretText);
+		const postSensitive = page.locator('.post-sensitive-section');
+		await postSensitive.locator('input[type="checkbox"]').check();
+		await postSensitive.locator('.preset-chip', { hasText: 'Nudité' }).click();
+		await postSensitive.locator('.custom-reason-input').fill('Test sensible');
+		await postSensitive.locator('.btn-add-reason').click();
+
+		await page.locator('button.btn-publish').click();
+		await page.waitForURL(/.*\/flux/);
+
+		const firstPost = page.locator('article.post').first();
+		await expect(firstPost.locator('.sensitive-overlay')).toBeVisible();
+		await expect(firstPost.locator('.sensitive-reasons-list')).toContainText('Nudité');
+		await expect(firstPost.locator('.sensitive-reasons-list')).toContainText('Test sensible');
+		await expect(firstPost).not.toContainText(secretText);
+
+		// Révéler puis re-masquer
+		await firstPost.locator('.btn-reveal-sensitive').click();
+		await expect(firstPost).toContainText(secretText);
+		await firstPost.locator('.btn-rehide-sensitive').click();
+		await expect(firstPost.locator('.sensitive-overlay')).toBeVisible();
+
+		// Désactiver depuis /modifier_post/[id]
+		const domId = await firstPost.getAttribute('id');
+		const sensitivePostId = domId?.replace('post-', '') || '';
+		expect(sensitivePostId).toBeTruthy();
+
+		await page.goto(`/modifier_post/${sensitivePostId}`);
+		const editSensitive = page.locator('.post-sensitive-section');
+		await expect(editSensitive.locator('input[type="checkbox"]')).toBeChecked();
+		await editSensitive.locator('input[type="checkbox"]').uncheck();
+		await page.locator('button.header-save-btn').click();
+
+		await page.goto(`/post/${sensitivePostId}`);
+		await expect(page.locator('article.post .sensitive-overlay')).toHaveCount(0);
+		await expect(page.locator('article.post')).toContainText(secretText);
+	});
+
+	test('7. Panneau contenu sensible sur une seule slide de carrousel', async () => {
+		const slide1Text = `Slide publique ${Date.now()}`;
+		const slide2Secret = `Slide sensible ${Date.now()}`;
+
+		await page.goto('/publier');
+		await page.fill('.text-slide-input', slide1Text);
+		await page.locator('button:has-text("Ajouter panneau texte")').click();
+		await expect(page.locator('.editor-container')).toHaveClass(/is-carousel/);
+		await page.fill('.text-slide-input', slide2Secret);
+
+		// Masquer uniquement le panneau 2 avec une cause libre
+		const slideSensitive = page.locator('.slide-sensitive-section');
+		await slideSensitive.locator('input[type="checkbox"]').check();
+		await slideSensitive.locator('.custom-reason-input').fill('Spoiler fin');
+
+		await page.locator('button.btn-publish').click();
+		await page.waitForURL(/.*\/flux/);
+
+		const firstPost = page.locator('article.post').first();
+		// Le panneau 1 est visible directement, le panneau 2 est masqué
+		await expect(firstPost.locator('.carousel-item').nth(0)).toContainText(slide1Text);
+		const secondSlide = firstPost.locator('.carousel-item').nth(1);
+		await expect(secondSlide.locator('.sensitive-overlay')).toBeVisible();
+		await expect(secondSlide.locator('.sensitive-reasons-list')).toContainText('Spoiler fin');
+		await expect(secondSlide).not.toContainText(slide2Secret);
+
+		// Révélation du panneau 2
+		await secondSlide.locator('.btn-reveal-sensitive').click();
+		await expect(secondSlide).toContainText(slide2Secret);
+	});
 });

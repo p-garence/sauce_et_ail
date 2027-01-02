@@ -130,9 +130,14 @@ export async function getLocalPublicFederationFeed(options?: {
 						type: m.type,
 						content: m.content,
 						poster: m.poster,
-						align: m.align
+						align: m.align,
+						...(m.isSensitive
+							? { isSensitive: true, sensitiveReasons: m.sensitiveReasons ?? [] }
+							: {})
 					}))
 				: null,
+			isSensitive: Boolean(post.isSensitive),
+			sensitiveReasons: Array.isArray(post.sensitiveReasons) ? post.sensitiveReasons : [],
 			attachedPack: pack
 				? {
 						remotePackId: pack.remotePackId ?? pack.id,
@@ -277,7 +282,8 @@ export function mapFederatedPostToPostData(item: FederatedPostItem): PostData {
 				poster: m.poster
 					? (buildFederationMediaProxyUrl(domain, m.poster) ?? undefined)
 					: undefined,
-				align: m.align
+				align: m.align,
+				...(m.isSensitive ? { isSensitive: true, sensitiveReasons: m.sensitiveReasons ?? [] } : {})
 			}))
 		: null;
 
@@ -329,6 +335,8 @@ export function mapFederatedPostToPostData(item: FederatedPostItem): PostData {
 		content: item.content,
 		postType: (item.postType as PostType) || 'text',
 		mediaUrls,
+		isSensitive: Boolean(item.isSensitive),
+		sensitiveReasons: Array.isArray(item.sensitiveReasons) ? item.sensitiveReasons : [],
 		attachedPackId: attachedPack?.id ?? null,
 		attachedPack,
 		likesCount: item.likesCount ?? 0,

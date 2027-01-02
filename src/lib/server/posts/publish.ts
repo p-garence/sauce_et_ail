@@ -32,7 +32,25 @@ import {
 } from '#lib/server/federation/index.ts';
 import { notifyRecoPostUpsert } from '#lib/server/reco/index.ts';
 import { isValidUuid } from '#lib/utils/validation.ts';
+import { normalizeSensitiveState } from '#lib/utils/sensitiveContent.ts';
 import { createPost } from './crud';
+
+function applySlideSensitivity(
+	slide: CarouselItem,
+	rawSensitive: unknown,
+	rawReasons: unknown
+): CarouselItem {
+	const { isSensitive, sensitiveReasons } = normalizeSensitiveState(rawSensitive, rawReasons);
+	if (!isSensitive) {
+		const { isSensitive: _s, sensitiveReasons: _r, ...clean } = slide;
+		return clean;
+	}
+	return {
+		...slide,
+		isSensitive: true,
+		sensitiveReasons
+	};
+}
 
 export interface PublishPostInput {
 	authorId: string;
@@ -44,6 +62,8 @@ export interface PublishPostInput {
 	files: File[];
 	attachedPackId?: string | null;
 	draftId?: string | null;
+	isSensitive?: boolean;
+	sensitiveReasons?: string[];
 }
 
 /**
@@ -152,11 +172,17 @@ export async function publishPost(input: PublishPostInput) {
 	try {
 		for (const item of layout || []) {
 			if (item.type === 'text') {
-				finalCarousel.push({
-					type: 'text',
-					content: item.text,
-					align: item.align
-				});
+				finalCarousel.push(
+					applySlideSensitivity(
+						{
+							type: 'text',
+							content: item.text,
+							align: item.align
+						},
+						item.isSensitive,
+						item.sensitiveReasons
+					)
+				);
 			} else if (item.type === 'media') {
 				const file = files[fileIndex++];
 				if (!file || file.size === 0) continue;
@@ -166,7 +192,7 @@ export async function publishPost(input: PublishPostInput) {
 					videoTrim: item.videoTrim,
 					videoMuted: Boolean(item.videoMuted)
 				});
-				finalCarousel.push(saved);
+				finalCarousel.push(applySlideSensitivity(saved, item.isSensitive, item.sensitiveReasons));
 				newlyUploadedMedia.push(saved);
 
 				if (usage) {
@@ -183,7 +209,13 @@ export async function publishPost(input: PublishPostInput) {
 				if (!verified) {
 					throw new Error('Média existant introuvable ou non autorisé pour cette publication.');
 				}
-				finalCarousel.push(verified);
+				finalCarousel.push(
+					applySlideSensitivity(
+						verified,
+						item.isSensitive ?? verified.isSensitive,
+						item.sensitiveReasons ?? verified.sensitiveReasons
+					)
+				);
 			}
 		}
 
@@ -193,6 +225,8 @@ export async function publishPost(input: PublishPostInput) {
 			else if (ownedAttachedPack?.kind === 'emoji') postType = 'emoji_set';
 		}
 
+		const postSensitive = normalizeSensitiveState(input.isSensitive, input.sensitiveReasons);
+
 		const post = await createPost({
 			authorId,
 			content: caption,
@@ -201,7 +235,9 @@ export async function publishPost(input: PublishPostInput) {
 			attachedPackId: ownedAttachedPack?.id || null,
 			visibility,
 			groupId: visibility === 'group' ? groupId : null,
-			tags: explicitTags
+			tags: explicitTags,
+			isSensitive: postSensitive.isSensitive,
+			sensitiveReasons: postSensitive.sensitiveReasons
 		});
 
 		if (ownedAttachedPack) {
@@ -257,7 +293,11 @@ export interface UpdatePublishedPostInput {
 		videoCrop?: VideoCropRect | null;
 		videoTrim?: VideoTrimRange | null;
 		videoMuted?: boolean;
+		isSensitive?: boolean;
+		sensitiveReasons?: string[];
 	}>;
+	isSensitive?: boolean;
+	sensitiveReasons?: string[];
 	files?: File[];
 	attachedPackId?: string | null;
 }
@@ -366,22 +406,37 @@ export async function updatePublishedPost(input: UpdatePublishedPostInput) {
 			if (item.type === 'text') {
 				const textVal = (item.content || item.text || '').trim();
 				if (textVal || !rawAttachedPackId) {
-					finalCarousel.push({
-						type: 'text',
-						content: item.content || item.text || '',
-						align: item.align
-					});
+					finalCarousel.push(
+						applySlideSensitivity(
+							{
+								type: 'text',
+								content: item.content || item.text || '',
+								align: item.align
+							},
+							item.isSensitive,
+							item.sensitiveReasons
+						)
+					);
 				}
 			} else if (item.content && item.content.startsWith('/media/')) {
 				const existingItem = existingMediaByUrl.get(item.content);
 				if (!existingItem) {
 					throw new Error('Média existant non autorisé.');
 				}
-				finalCarousel.push({
-					type: item.type as 'image' | 'video',
-					content: item.content,
-					...(existingItem.poster ? { poster: existingItem.poster } : {})
-				});
+				finalCarousel.push(
+					applySlideSensitivity(
+						{
+							type: item.type as 'image' | 'video',
+							content: item.content,
+							...(existingItem.poster ? { poster: existingItem.poster } : {}),
+							...(typeof existingItem.hasAudio === 'boolean'
+								? { hasAudio: existingItem.hasAudio }
+								: {})
+						},
+						item.isSensitive,
+						item.sensitiveReasons
+					)
+				);
 			} else if (item.type === 'media' || !item.content) {
 				const file = files[fileIndex++];
 				if (file && file.size > 0) {
@@ -391,7 +446,7 @@ export async function updatePublishedPost(input: UpdatePublishedPostInput) {
 						videoMuted: Boolean(item.videoMuted)
 					});
 					newlySavedMedia.push(saved);
-					finalCarousel.push(saved);
+					finalCarousel.push(applySlideSensitivity(saved, item.isSensitive, item.sensitiveReasons));
 
 					if (usage) {
 						compressedBatchBytes += await getMediaFileSize(saved.content);
@@ -424,6 +479,11 @@ export async function updatePublishedPost(input: UpdatePublishedPostInput) {
 	else if (ownedAttachedPack?.kind === 'icon') postType = 'icon_set';
 	else if (ownedAttachedPack?.kind === 'emoji') postType = 'emoji_set';
 
+	const postSensitive =
+		input.isSensitive !== undefined || input.sensitiveReasons !== undefined
+			? normalizeSensitiveState(input.isSensitive, input.sensitiveReasons)
+			: null;
+
 	await db
 		.update(posts)
 		.set({
@@ -433,7 +493,13 @@ export async function updatePublishedPost(input: UpdatePublishedPostInput) {
 			attachedPackId: ownedAttachedPack?.id || null,
 			visibility,
 			groupId: visibility === 'group' ? resolvedGroupId : null,
-			isFederated: visibility === 'public'
+			isFederated: visibility === 'public',
+			...(postSensitive
+				? {
+						isSensitive: postSensitive.isSensitive,
+						sensitiveReasons: postSensitive.sensitiveReasons
+					}
+				: {})
 		})
 		.where(and(eq(posts.id, postId), eq(posts.authorId, authorId)));
 

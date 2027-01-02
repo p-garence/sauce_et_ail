@@ -23,6 +23,8 @@ export interface PersistedComposerItem {
 	videoCrop?: VideoCropRect | null;
 	videoTrim?: VideoTrimRange | null;
 	videoMuted?: boolean;
+	isSensitive?: boolean;
+	sensitiveReasons?: string[];
 }
 
 export interface PersistedComposerSnapshot {
@@ -31,6 +33,8 @@ export interface PersistedComposerSnapshot {
 	caption: string;
 	visibility: PostVisibility;
 	groupId: string | null;
+	isSensitive?: boolean;
+	sensitiveReasons?: string[];
 	customTags: string[];
 	removedTags: string[];
 	attachedIconSetId: string | null;

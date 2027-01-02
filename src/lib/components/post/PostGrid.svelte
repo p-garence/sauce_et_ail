@@ -6,6 +6,10 @@
 	import Icon from '#lib/components/ui/Icon.svelte';
 	import RichContent from '#lib/components/ui/RichContent.svelte';
 	import { t } from '#lib/i18n/index.ts';
+	import {
+		getPostPreviewSensitiveReasons,
+		isPostPreviewSensitive
+	} from '#lib/utils/sensitiveContent.ts';
 
 	let {
 		posts = [],
@@ -70,6 +74,8 @@
 			{:else}
 				{const mediaList = $derived(post.mediaUrls || [])}
 				{const firstMedia = $derived(mediaList[0])}
+				{const isSensitivePreview = $derived(isPostPreviewSensitive(post))}
+				{const sensitivePreviewReasons = $derived(getPostPreviewSensitiveReasons(post))}
 				{const isPureText = $derived(mediaList.length === 1 && firstMedia?.type === 'text')}
 				{const hasVideo = $derived(
 					post.postType === 'video' ||
@@ -92,7 +98,15 @@
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->
 				<a href={getPostUrl(post.id)} class="grid-item">
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-					{#if isPureText && firstMedia}
+					{#if isSensitivePreview}
+						<div class="grid-sensitive-preview">
+							<Icon name="status.visibility_off" size={22} />
+							<span class="grid-sensitive-title">{t('feed.sensitive.title')}</span>
+							{#if sensitivePreviewReasons.length > 0}
+								<span class="grid-sensitive-reason">{sensitivePreviewReasons[0]}</span>
+							{/if}
+						</div>
+					{:else if isPureText && firstMedia}
 						<div class="grid-text-preview">
 							<p><RichContent content={firstMedia.content} clickable={false} /></p>
 						</div>
@@ -213,6 +227,35 @@
 	.grid-text-preview p {
 		margin: 0;
 		word-break: break-word;
+	}
+	.grid-sensitive-preview {
+		width: 100%;
+		height: 100%;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		padding: 10px;
+		box-sizing: border-box;
+		text-align: center;
+		background: var(--bg-subtle);
+		color: var(--text-secondary);
+		border: 1px solid var(--border-subtle);
+	}
+	.grid-sensitive-title {
+		font-size: 0.72rem;
+		font-weight: 700;
+		line-height: 1.2;
+		color: var(--text-heading);
+	}
+	.grid-sensitive-reason {
+		font-size: 0.68rem;
+		line-height: 1.2;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.media-icon,
 	.carousel-icon {

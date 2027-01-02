@@ -8,6 +8,10 @@ export type CarouselItem = {
 	align?: 'left' | 'center' | 'right';
 	/** Indique explicitement si une vidéo possède une piste audio (false lorsque le son a été retiré à la publication). */
 	hasAudio?: boolean;
+	/** Indique si ce panneau précis est masqué par un avertissement de contenu sensible. */
+	isSensitive?: boolean;
+	/** Liste libre des causes affichées sur le panneau de contenu sensible. */
+	sensitiveReasons?: string[];
 };
 
 /**
@@ -45,6 +49,8 @@ export type EditorCarouselItem = {
 	videoCrop?: VideoCropRect | null;
 	videoTrim?: VideoTrimRange | null;
 	videoMuted?: boolean;
+	isSensitive?: boolean;
+	sensitiveReasons?: string[];
 };
 
 export type PostVisibility = (typeof postVisibilityEnum.enumValues)[number];
@@ -95,6 +101,8 @@ export type PostData = {
 	isHidden: boolean;
 	likedAt?: Date;
 	visibility: PostVisibility;
+	isSensitive?: boolean;
+	sensitiveReasons?: string[];
 	attachedPackId?: string | null;
 	attachedPack?: AttachedAssetPack | null;
 	tags?: string[];
@@ -178,18 +186,28 @@ export type UserFeed = {
 };
 
 export type PublishLayoutItem =
-	| { type: 'text'; text: string; align?: 'left' | 'center' | 'right' }
+	| {
+			type: 'text';
+			text: string;
+			align?: 'left' | 'center' | 'right';
+			isSensitive?: boolean;
+			sensitiveReasons?: string[];
+	  }
 	| {
 			type: 'media';
 			videoCrop?: VideoCropRect | null;
 			videoTrim?: VideoTrimRange | null;
 			videoMuted?: boolean;
+			isSensitive?: boolean;
+			sensitiveReasons?: string[];
 	  }
 	| {
 			type: 'existing_media';
 			url: string;
 			mediaType: 'image' | 'video';
 			poster?: string;
+			isSensitive?: boolean;
+			sensitiveReasons?: string[];
 	  };
 
 export interface PostDraftSummary {
@@ -214,6 +232,8 @@ export interface PostDraftDetail {
 	removedTags: string[];
 	visibility: PostVisibility;
 	groupId: string | null;
+	isSensitive?: boolean;
+	sensitiveReasons?: string[];
 	attachedPackId?: string | null;
 	createdAt: string;
 	updatedAt: string;

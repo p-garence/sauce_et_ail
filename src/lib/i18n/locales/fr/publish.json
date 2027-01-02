@@ -7,7 +7,6 @@
 		"addTextPanel": "Ajouter panneau texte",
 		"captionPlaceholder": "Ajouter une description (optionnelle)...",
 		"visibilityLabel": "Visibilité",
-		"privateInstanceNote": "L'instance étant configurée en mode privé, les nouvelles publications ne peuvent pas être publiques.",
 		"privateProfileNote": "Votre profil est actuellement privé : ce post public ne sera visible que par vos abonnés tant que vous ne repassez pas votre profil en public.",
 		"publishing": "Publication...",
 		"publish": "Publier",
@@ -274,5 +273,20 @@
 		"replySent": "Message envoyé !",
 		"replySendError": "Erreur lors de l'envoi",
 		"confirmDelete": "Supprimer cette story ?"
+	},
+	"sensitive": {
+		"togglePost": "Masquer tout le post (contenu sensible)",
+		"toggleSlide": "Masquer le panneau {index} (contenu sensible)",
+		"postAlreadyMaskedHint": "Tout le post est déjà masqué par un panneau contenu sensible.",
+		"suggestionsLabel": "Suggestions de causes",
+		"inputPlaceholder": "Ajouter une cause (ex. Nudité, Spoiler...)",
+		"addReason": "Ajouter",
+		"removeReasonAria": "Retirer la cause {reason}",
+		"presets": {
+			"nudity": "Nudité",
+			"violence": "Violence",
+			"spoiler": "Spoiler",
+			"flashingLights": "Flashs lumineux"
+		}
 	}
 }

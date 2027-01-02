@@ -22,6 +22,7 @@ import type {
 import { getTagsForPosts, attachTagsToPost, extractTags } from '#lib/server/tags.ts';
 import { notifyMentions } from '#lib/server/mentions.ts';
 import { canSeePost } from './helpers';
+import { normalizeSensitiveReasons, normalizeSensitiveState } from '#lib/utils/sensitiveContent.ts';
 
 /**
  * Crée un nouveau post en base de données, détermine automatiquement son type
@@ -41,6 +42,8 @@ export async function createPost(params: {
 	isSystem?: boolean;
 	postType?: PostType;
 	attachedPackId?: string | null;
+	isSensitive?: boolean;
+	sensitiveReasons?: string[];
 }) {
 	const {
 		authorId,
@@ -53,6 +56,7 @@ export async function createPost(params: {
 		isSystem,
 		attachedPackId
 	} = params;
+	const sensitive = normalizeSensitiveState(params.isSensitive, params.sensitiveReasons);
 
 	// Détermination automatique du type si non spécifié
 	let postType: PostType = params.postType || 'text';
@@ -80,6 +84,8 @@ export async function createPost(params: {
 			attachedPackId: attachedPackId ?? null,
 			visibility: visibility,
 			groupId: visibility === 'group' ? (groupId ?? null) : null,
+			isSensitive: sensitive.isSensitive,
+			sensitiveReasons: sensitive.sensitiveReasons,
 			isFederated: visibility === 'public',
 			isSystem: isSystem ?? false,
 			createdAt: createdAt ?? new Date()
@@ -209,6 +215,8 @@ export async function getPostById(
 		createdAt: post.createdAt,
 		visibility: post.visibility || 'private',
 		groupId: post.groupId || null,
+		isSensitive: Boolean(post.isSensitive),
+		sensitiveReasons: normalizeSensitiveReasons(post.sensitiveReasons),
 		isLiked: Boolean(post.isLiked),
 		isHidden: Boolean(post.isHidden),
 		tags: tagsMap[post.id] || []

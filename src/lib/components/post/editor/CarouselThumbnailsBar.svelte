@@ -73,6 +73,11 @@
 							alt={t('publish.slide.thumbnailAlt')}
 						/>
 					{/if}
+					{#if item.isSensitive}
+						<span class="thumb-sensitive-badge" title={t('feed.sensitive.title')}>
+							<Icon name="status.visibility_off" size={12} color="white" />
+						</span>
+					{/if}
 				</button>
 
 				{#if i === currentIndex && i < items.length - 1}
@@ -166,6 +171,20 @@
 		color: var(--text-primary);
 		font-weight: bold;
 		font-size: 1.2rem;
+	}
+
+	.thumb-sensitive-badge {
+		position: absolute;
+		top: 3px;
+		right: 3px;
+		width: 18px;
+		height: 18px;
+		border-radius: 50%;
+		background: rgba(0, 0, 0, 0.78);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
 	}
 
 	.move-btn {

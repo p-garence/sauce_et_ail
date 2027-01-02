@@ -16,6 +16,8 @@
 	import CommentSection from '#lib/components/comments/CommentSection.svelte';
 	import PostCarousel from '#lib/components/post/PostCarousel.svelte';
 	import PostActionsBar from '#lib/components/post/PostActionsBar.svelte';
+	import SensitiveOverlay from '#lib/components/post/SensitiveOverlay.svelte';
+	import AdminSensitiveModal from '#lib/components/admin/AdminSensitiveModal.svelte';
 	import { fromAction } from 'svelte/attachments';
 	import { trackView } from '#lib/client/utils/viewTracker.ts';
 	import RichContent from '#lib/components/ui/RichContent.svelte';
@@ -49,6 +51,13 @@
 	let isDeleted = $state(false);
 	let isBlockedAuthor = $state(false);
 	let isCommentSectionOpen = $state(false);
+	let isPostSensitiveRevealed = $state(false);
+	let isAdminSensitiveModalOpen = $state(false);
+
+	$effect(() => {
+		void post.id;
+		isPostSensitiveRevealed = false;
+	});
 
 	let textContainerElement: HTMLDivElement | undefined = $state();
 	let isTextExpanded = $state(false);
@@ -164,6 +173,15 @@
 			});
 		}
 
+		if (isAdmin && !isEphemeralRemote) {
+			actions.push({
+				label: t('admin.posts.actionSensitive'),
+				onClick: () => {
+					isAdminSensitiveModalOpen = true;
+				}
+			});
+		}
+
 		if (isOwnPost || (isSystemPost && isAdmin)) {
 			if (!isSystemPost) {
 				actions.push({
@@ -222,54 +240,84 @@
 			}}
 		/>
 
-		{#if post.content}
-			<div class="post-content">
-				<p><RichContent content={post.content} /></p>
-			</div>
-		{/if}
-
-		{#if isSimpleText && post.mediaUrls && post.mediaUrls.length > 0}
-			<div class="text-post-wrapper">
-				<div
-					class="tweet-text {isTextExpanded ? 'expanded' : 'clamped'}"
-					style="text-align: {post.mediaUrls[0].align || 'left'};"
-					bind:this={textContainerElement}
-				>
-					<RichContent content={post.mediaUrls[0].content} />
-				</div>
-				{#if showReadMoreBtn && !isTextExpanded}
-					<div class="text-fade-overlay"></div>
-
-					<button type="button" class="see-more-btn" onclick={() => (isTextExpanded = true)}>
-						{t('feed.post.seeMore')}
-					</button>
-				{/if}
-			</div>
-		{:else if post.mediaUrls && post.mediaUrls.length > 0}
-			{#if isDoubleTapEnabled && (isLoggedIn || !isEphemeralRemote)}
-				<DoubleTapDetector showHeartFeedback={!post.isLiked} onDoubleTap={handleDoubleTapLike}>
-					<PostCarousel mediaUrls={post.mediaUrls} />
-				</DoubleTapDetector>
-			{:else}
-				<PostCarousel mediaUrls={post.mediaUrls} />
-			{/if}
-		{/if}
-
-		{#if post.attachedPack}
-			<AssetPostCard
-				pack={post.attachedPack}
-				postId={post.id}
-				authorUsername={post.author.username}
-				postAuthorId={post.author.id}
+		{#if post.isSensitive && !isPostSensitiveRevealed}
+			<SensitiveOverlay
+				reasons={post.sensitiveReasons ?? []}
+				variant="post"
+				onReveal={() => (isPostSensitiveRevealed = true)}
 			/>
-		{/if}
+		{:else}
+			{#if post.isSensitive}
+				<div class="sensitive-revealed-bar">
+					<span class="sensitive-revealed-label">
+						<Icon name="status.visibility_off" size={14} />
+						<span>{t('feed.sensitive.title')}</span>
+					</span>
+					<button
+						type="button"
+						class="btn-rehide-sensitive"
+						onclick={() => (isPostSensitiveRevealed = false)}
+					>
+						{t('feed.sensitive.hide')}
+					</button>
+				</div>
+			{/if}
 
-		{#if post.tags && post.tags.length > 0}
-			<div class="post-tags-row">
-				{#each post.tags as tag (tag)}
-					<a href={resolve(`tag/${encodeURIComponent(tag)}`)} class="tag-pill">#{tag}</a>
-				{/each}
-			</div>
+			{#if post.content}
+				<div class="post-content">
+					<p><RichContent content={post.content} /></p>
+				</div>
+			{/if}
+
+			{#if isSimpleText && post.mediaUrls && post.mediaUrls.length > 0}
+				<div class="text-post-wrapper">
+					<div
+						class="tweet-text {isTextExpanded ? 'expanded' : 'clamped'}"
+						style="text-align: {post.mediaUrls[0].align || 'left'};"
+						bind:this={textContainerElement}
+					>
+						<RichContent content={post.mediaUrls[0].content} />
+					</div>
+					{#if showReadMoreBtn && !isTextExpanded}
+						<div class="text-fade-overlay"></div>
+
+						<button type="button" class="see-more-btn" onclick={() => (isTextExpanded = true)}>
+							{t('feed.post.seeMore')}
+						</button>
+					{/if}
+				</div>
+			{:else if post.mediaUrls && post.mediaUrls.length > 0}
+				{#if isDoubleTapEnabled && (isLoggedIn || !isEphemeralRemote)}
+					<DoubleTapDetector showHeartFeedback={!post.isLiked} onDoubleTap={handleDoubleTapLike}>
+						<PostCarousel
+							mediaUrls={post.mediaUrls}
+							ignoreSlideSensitivity={Boolean(post.isSensitive)}
+						/>
+					</DoubleTapDetector>
+				{:else}
+					<PostCarousel
+						mediaUrls={post.mediaUrls}
+						ignoreSlideSensitivity={Boolean(post.isSensitive)}
+					/>
+				{/if}
+			{/if}
+
+			{#if post.attachedPack}
+				<AssetPostCard
+					pack={post.attachedPack}
+					postId={post.id}
+					authorUsername={post.author.username}
+					postAuthorId={post.author.id}
+				/>
+			{/if}
+
+			{#if post.tags && post.tags.length > 0}
+				<div class="post-tags-row">
+					{#each post.tags as tag (tag)}
+						<a href={resolve(`tag/${encodeURIComponent(tag)}`)} class="tag-pill">#{tag}</a>
+					{/each}
+				</div>
+			{/if}
 		{/if}
 
 		{#if !isLoggedIn && isEphemeralRemote}
@@ -329,6 +377,22 @@
 			{/if}
 		{/if}
 	</article>
+
+	{#if isAdmin && !isEphemeralRemote}
+		<AdminSensitiveModal
+			open={isAdminSensitiveModalOpen}
+			postId={post.id}
+			initialSensitive={Boolean(post.isSensitive)}
+			initialReasons={post.sensitiveReasons ?? []}
+			onClose={() => (isAdminSensitiveModalOpen = false)}
+			onSaved={({ isSensitive: nextSensitive, sensitiveReasons: nextReasons }) => {
+				post.isSensitive = nextSensitive;
+				post.sensitiveReasons = nextReasons;
+				isPostSensitiveRevealed = false;
+				clearProfileState(post.author.username, 'posts');
+			}}
+		/>
+	{/if}
 {/if}
 
 <style>
@@ -478,5 +542,32 @@
 	}
 	.remote-origin-link:hover {
 		text-decoration: underline;
+	}
+	.sensitive-revealed-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 6px 14px;
+		margin: 0 16px 8px;
+		border-radius: var(--radius-sm);
+		background: var(--bg-subtle);
+		font-size: 0.8rem;
+		color: var(--text-secondary);
+	}
+	.sensitive-revealed-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.btn-rehide-sensitive {
+		border: 1px solid var(--border-color);
+		background: var(--bg-surface);
+		color: var(--text-heading);
+		border-radius: 999px;
+		padding: 2px 10px;
+		font-size: 0.78rem;
+		font-weight: 600;
+		cursor: pointer;
 	}
 </style>

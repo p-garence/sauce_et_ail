@@ -25,6 +25,7 @@ import {
 	purgeUserFromAllRecoServers,
 	syncUserPublicPostsToReco
 } from '#lib/server/reco/index.ts';
+import { normalizeSensitiveState } from '#lib/utils/sensitiveContent.ts';
 import type { CursorData } from '#lib/server/cursor.ts';
 
 export const SYSTEM_USER_ID = 'server-system-user';
@@ -473,6 +474,52 @@ export async function deletePostByAdmin(adminUserId: string, postId: string) {
 	}
 
 	return { success: true, deletedPostId: postId };
+}
+
+/**
+ * Permet à un administrateur de marquer ou démarquer une publication comme contenu sensible
+ * (avec liste libre de causes), puis propage la mise à jour aux instances fédérées si applicable.
+ */
+export async function updatePostSensitivityByAdmin(params: {
+	postId: string;
+	isSensitive: boolean;
+	sensitiveReasons?: string[];
+}) {
+	const existing = await db.query.posts.findFirst({
+		where: eq(posts.id, params.postId),
+		columns: { id: true, visibility: true, sourceDomain: true }
+	});
+
+	if (!existing) {
+		throw new Error('Publication introuvable.');
+	}
+
+	const normalized = normalizeSensitiveState(params.isSensitive, params.sensitiveReasons);
+
+	await db
+		.update(posts)
+		.set({
+			isSensitive: normalized.isSensitive,
+			sensitiveReasons: normalized.sensitiveReasons
+		})
+		.where(eq(posts.id, params.postId));
+
+	if (!existing.sourceDomain) {
+		const { deliverPostUpsertToRemoteFollowers, isFederatablePostVisibility } =
+			await import('#lib/server/federation/index.ts');
+		if (isFederatablePostVisibility(existing.visibility)) {
+			void deliverPostUpsertToRemoteFollowers(params.postId).catch((err) =>
+				console.error('[Federation] Erreur PostUpsert (modération contenu sensible):', err)
+			);
+		}
+	}
+
+	return {
+		success: true,
+		postId: params.postId,
+		isSensitive: normalized.isSensitive,
+		sensitiveReasons: normalized.sensitiveReasons
+	};
 }
 
 /**

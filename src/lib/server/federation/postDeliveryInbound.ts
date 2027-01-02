@@ -15,6 +15,7 @@ import { syncPostTags } from '#lib/server/tags.ts';
 import { getAssetPackConfig, isAssetPackKind } from '#lib/assets/registry.ts';
 import { upsertRemoteAssetPack } from '#lib/server/assetPacks/index.ts';
 import { isValidUuid } from '#lib/utils/validation.ts';
+import { normalizeSensitiveState } from '#lib/utils/sensitiveContent.ts';
 import type {
 	CarouselItem,
 	CommentVisibility,
@@ -50,13 +51,17 @@ function proxyMediaUrls(domain: string, rawMedia: unknown): CarouselItem[] | nul
 		const type = item.type;
 		const content = typeof item.content === 'string' ? item.content : '';
 		if (type === 'text') {
+			const slideSensitive = normalizeSensitiveState(item.isSensitive, item.sensitiveReasons);
 			result.push({
 				type: 'text',
 				content,
 				align:
 					item.align === 'left' || item.align === 'center' || item.align === 'right'
 						? item.align
-						: undefined
+						: undefined,
+				...(slideSensitive.isSensitive
+					? { isSensitive: true, sensitiveReasons: slideSensitive.sensitiveReasons }
+					: {})
 			});
 		} else if (type === 'image' || type === 'video') {
 			const proxied = buildFederationMediaProxyUrl(domain, content);
@@ -65,10 +70,14 @@ function proxyMediaUrls(domain: string, rawMedia: unknown): CarouselItem[] | nul
 				typeof item.poster === 'string'
 					? (buildFederationMediaProxyUrl(domain, item.poster) ?? undefined)
 					: undefined;
+			const slideSensitive = normalizeSensitiveState(item.isSensitive, item.sensitiveReasons);
 			result.push({
 				type,
 				content: proxied,
-				...(proxiedPoster ? { poster: proxiedPoster } : {})
+				...(proxiedPoster ? { poster: proxiedPoster } : {}),
+				...(slideSensitive.isSensitive
+					? { isSensitive: true, sensitiveReasons: slideSensitive.sensitiveReasons }
+					: {})
 			});
 		}
 	}
@@ -301,6 +310,8 @@ async function upsertMaterializedRemotePost(params: {
 			? Math.max(0, Math.floor(rawPost.likesCount))
 			: 0;
 
+	const remoteSensitive = normalizeSensitiveState(rawPost.isSensitive, rawPost.sensitiveReasons);
+
 	const [upserted] = await db
 		.insert(posts)
 		.values({
@@ -308,6 +319,8 @@ async function upsertMaterializedRemotePost(params: {
 			postType,
 			content,
 			mediaUrls: proxiedMedia,
+			isSensitive: remoteSensitive.isSensitive,
+			sensitiveReasons: remoteSensitive.sensitiveReasons,
 			attachedPackId: materializedAttachedPackId,
 			visibility,
 			commentVisibility,
@@ -324,6 +337,8 @@ async function upsertMaterializedRemotePost(params: {
 				postType,
 				content,
 				mediaUrls: proxiedMedia,
+				isSensitive: remoteSensitive.isSensitive,
+				sensitiveReasons: remoteSensitive.sensitiveReasons,
 				attachedPackId: materializedAttachedPackId,
 				visibility,
 				commentVisibility,

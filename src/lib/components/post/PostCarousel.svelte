@@ -8,12 +8,22 @@
 	import RichContent from '#lib/components/ui/RichContent.svelte';
 	import Icon from '#lib/components/ui/Icon.svelte';
 	import CarouselVideoPlayer from './CarouselVideoPlayer.svelte';
+	import SensitiveOverlay from './SensitiveOverlay.svelte';
 	import { t } from '#lib/i18n/index.ts';
 
-	let { mediaUrls }: { mediaUrls: CarouselItem[] } = $props();
+	let {
+		mediaUrls,
+		ignoreSlideSensitivity = false
+	}: { mediaUrls: CarouselItem[]; ignoreSlideSensitivity?: boolean } = $props();
 
 	let carouselElement: HTMLDivElement | undefined = $state();
 	let currentSlide = $state(0);
+	let revealedSlides = $state<Record<number, boolean>>({});
+
+	$effect(() => {
+		void mediaUrls;
+		revealedSlides = {};
+	});
 
 	function handleScroll() {
 		if (!carouselElement) return;
@@ -43,24 +53,49 @@
 
 	<div class="post-carousel" bind:this={carouselElement} onscroll={handleScroll}>
 		{#each mediaUrls as media, index (index)}
+			{@const isSlideSensitive = !ignoreSlideSensitivity && Boolean(media.isSensitive)}
+			{@const isSlideMasked = isSlideSensitive && !revealedSlides[index]}
 			<div class="carousel-item">
-				{#if media.type === 'video'}
-					<CarouselVideoPlayer
-						src={media.content}
-						poster={media.poster}
-						hasAudio={media.hasAudio}
+				{#if isSlideMasked}
+					<SensitiveOverlay
+						reasons={media.sensitiveReasons ?? []}
+						variant="slide"
+						onReveal={() => {
+							revealedSlides[index] = true;
+						}}
 					/>
-				{:else if media.type === 'image'}
-					<img
-						src={media.content}
-						alt={t('feed.carousel.mediaAlt', { index })}
-						loading="lazy"
-						decoding="async"
-					/>
-				{:else if media.type === 'text'}
-					<div class="text-slide" style="text-align: {media.align || 'center'};">
-						<p><RichContent content={media.content} /></p>
-					</div>
+				{:else}
+					{#if isSlideSensitive}
+						<button
+							type="button"
+							class="slide-rehide-btn"
+							onclick={(e) => {
+								e.stopPropagation();
+								revealedSlides[index] = false;
+							}}
+						>
+							<Icon name="status.visibility_off" size={13} color="white" />
+							<span>{t('feed.sensitive.hide')}</span>
+						</button>
+					{/if}
+					{#if media.type === 'video'}
+						<CarouselVideoPlayer
+							src={media.content}
+							poster={media.poster}
+							hasAudio={media.hasAudio}
+						/>
+					{:else if media.type === 'image'}
+						<img
+							src={media.content}
+							alt={t('feed.carousel.mediaAlt', { index })}
+							loading="lazy"
+							decoding="async"
+						/>
+					{:else if media.type === 'text'}
+						<div class="text-slide" style="text-align: {media.align || 'center'};">
+							<p><RichContent content={media.content} /></p>
+						</div>
+					{/if}
 				{/if}
 			</div>
 		{/each}
@@ -197,5 +232,25 @@
 		width: 100%;
 		margin: 0;
 		word-break: break-word;
+	}
+	.slide-rehide-btn {
+		position: absolute;
+		top: 10px;
+		left: 10px;
+		z-index: 12;
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 4px 10px;
+		border-radius: 999px;
+		border: 1px solid rgba(255, 255, 255, 0.35);
+		background: rgba(0, 0, 0, 0.7);
+		color: #fff;
+		font-size: 0.75rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.slide-rehide-btn:hover {
+		background: rgba(0, 0, 0, 0.9);
 	}
 </style>
