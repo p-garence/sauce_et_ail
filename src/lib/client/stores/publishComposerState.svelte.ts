@@ -277,7 +277,7 @@ export class PublishComposerState {
 			this.items = [createEmptyTextItem('left')];
 			this.currentIndex = 0;
 		} else {
-			if (nextItems.length === 1 && nextItems[0].isSensitive) {
+			if (nextItems.length === 1 && nextItems[0].type === 'text' && nextItems[0].isSensitive) {
 				this.isSensitive = true;
 				this.sensitiveReasons = normalizeSensitiveReasons([
 					...this.sensitiveReasons,

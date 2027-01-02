@@ -22,7 +22,8 @@
 	}
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
 	class={['sensitive-overlay', `variant-${variant}`]}
 	role="region"
@@ -65,23 +66,21 @@
 
 	.sensitive-overlay.variant-post {
 		min-height: 220px;
-		border-top: 1px solid var(--border-subtle, var(--border-color));
-		border-bottom: 1px solid var(--border-subtle, var(--border-color));
+		border-top: 1px solid var(--border-default);
+		border-bottom: 1px solid var(--border-default);
 	}
 
 	.sensitive-overlay.variant-slide {
 		height: 100%;
 		min-height: 300px;
-		background: var(--bg-media-canvas);
-		color: var(--text-on-inverted);
+		border-top: 1px solid var(--border-default);
+		border-bottom: 1px solid var(--border-default);
 	}
 
 	.sensitive-overlay.variant-video {
 		position: absolute;
 		inset: 0;
 		z-index: 20;
-		background: var(--bg-media-canvas);
-		color: var(--text-on-inverted);
 	}
 
 	.sensitive-card {
@@ -101,15 +100,15 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		background: rgba(128, 128, 128, 0.16);
-		color: inherit;
+		background: var(--bg-hover);
+		color: var(--text-heading);
 	}
 
 	.sensitive-title {
 		margin: 0;
 		font-size: 1rem;
 		font-weight: 700;
-		color: inherit;
+		color: var(--text-heading);
 	}
 
 	.sensitive-reasons-list {
@@ -120,7 +119,7 @@
 		flex-direction: column;
 		gap: 4px;
 		font-size: 0.9rem;
-		opacity: 0.9;
+		color: var(--text-secondary);
 	}
 
 	.btn-reveal-sensitive {
@@ -129,20 +128,21 @@
 		align-items: center;
 		gap: 8px;
 		padding: 9px 18px;
-		border-radius: 999px;
-		border: 1px solid currentColor;
-		background: transparent;
-		color: inherit;
+		border-radius: var(--radius-full);
+		border: 1px solid var(--border-strong);
+		background: var(--bg-surface);
+		color: var(--text-heading);
 		font-size: 0.88rem;
 		font-weight: 600;
 		cursor: pointer;
 		transition:
 			background 0.15s,
+			border-color 0.15s,
 			transform 0.1s;
 	}
 
 	.btn-reveal-sensitive:hover {
-		background: rgba(128, 128, 128, 0.18);
+		background: var(--bg-hover);
 	}
 
 	.btn-reveal-sensitive:active {

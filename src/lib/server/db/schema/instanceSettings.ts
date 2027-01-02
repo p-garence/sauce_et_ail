@@ -12,79 +12,48 @@ import type {
 	InstanceGeneralSettings,
 	InstanceFederationSettings
 } from '#lib/types/index.ts';
+import {
+	DEFAULT_ALLOWED_BUILTIN_ICON_PACKS,
+	DEFAULT_CONTENT_DEFAULTS_RAW,
+	DEFAULT_FEDERATION_SETTINGS,
+	DEFAULT_GENERAL_SETTINGS,
+	DEFAULT_ICON_PACK,
+	DEFAULT_MEDIA_SETTINGS,
+	DEFAULT_PERFORMANCE_SETTINGS,
+	DEFAULT_PRIVACY_SETTINGS
+} from '#lib/instanceDefaults.ts';
 
 export const instanceSettings = pgTable('instance_settings', {
 	id: varchar('id', { length: 50 }).primaryKey().default('default'),
 	allowedBuiltinIconPacks: jsonb('allowed_builtin_icon_packs')
 		.$type<string[]>()
-		.default(['lucide', 'original'])
+		.default(DEFAULT_ALLOWED_BUILTIN_ICON_PACKS)
 		.notNull(),
 	allowedCustomIconSetIds: jsonb('allowed_custom_icon_set_ids')
 		.$type<string[]>()
 		.default([])
 		.notNull(),
-	defaultIconPack: varchar('default_icon_pack', { length: 50 }).default('lucide').notNull(),
-	performanceSettings: jsonb('performance_settings').$type<InstancePerformanceSettings>().default({
-		postsPerScroll: 8,
-		postsPerGrid: 6,
-		trendingTagsLimit: 10,
-		messagesPerChat: 10,
-		notificationsPerLoad: 10,
-		commentsPerLoad: 5,
-		usersPerPage: 5,
-		maxPostsPerRequest: 48,
-		maxCommentsPerRequest: 50,
-		maxCommentLength: 2000,
-		maxUsersSearchLimit: 20,
-		adminItemsPerPage: 20
-	}),
-	privacySettings: jsonb('privacy_settings').$type<InstancePrivacySettings>().default({
-		isPublicInstance: true,
-		defaultPostVisibility: 'public',
-		defaultStoryVisibility: 'public',
-		defaultRequireFollowRequest: false,
-		defaultRequireMessageApproval: false,
-		defaultShowFollowers: true,
-		defaultShowFollowing: true
-	}),
+	defaultIconPack: varchar('default_icon_pack', { length: 50 })
+		.default(DEFAULT_ICON_PACK)
+		.notNull(),
+	performanceSettings: jsonb('performance_settings')
+		.$type<InstancePerformanceSettings>()
+		.default(DEFAULT_PERFORMANCE_SETTINGS),
+	privacySettings: jsonb('privacy_settings')
+		.$type<InstancePrivacySettings>()
+		.default(DEFAULT_PRIVACY_SETTINGS),
 	mediaSettings: jsonb('media_settings')
 		.$type<InstanceMediaSettings>()
-		.default({
-			maxMediaSizeMb: 1000,
-			defaultStorageQuotaBytes: 2 * 1024 * 1024 * 1024,
-			orphanGracePeriodHours: 2,
-			storyDurationHours: 24
-		}),
+		.default(DEFAULT_MEDIA_SETTINGS),
 	contentDefaults: jsonb('content_defaults')
 		.$type<InstanceContentDefaults>()
-		.default({
-			defaultGroups: [{ name: 'Amis proches', color: '#10b981' }],
-			defaultFeeds: [
-				{
-					name: 'Chronologique',
-					source: 'public',
-					sortMode: 'chrono',
-					timeWindow: '7d'
-				}
-			],
-			defaultMaxInvites: 10
-		}),
-	generalSettings: jsonb('general_settings').$type<InstanceGeneralSettings>().default({
-		instanceName: 'Sauce et Ail',
-		instanceDescription: 'Réseau social auto-hébergé respectueux de la vie privée',
-		maintenanceMode: false
-	}),
+		.default(DEFAULT_CONTENT_DEFAULTS_RAW as InstanceContentDefaults),
+	generalSettings: jsonb('general_settings')
+		.$type<InstanceGeneralSettings>()
+		.default(DEFAULT_GENERAL_SETTINGS),
 	federationSettings: jsonb('federation_settings')
 		.$type<InstanceFederationSettings>()
-		.default({
-			enabled: false,
-			feedCacheStrategy: 'memory',
-			feedCacheTtlSeconds: 120,
-			directorySyncIntervalMinutes: 15,
-			remoteFetchTimeoutMs: 3000,
-			mediaCacheMaxBytes: 512 * 1024 * 1024,
-			mediaCacheTtlHours: 24
-		}),
+		.default(DEFAULT_FEDERATION_SETTINGS),
 	updatedAt: timestamp('updated_at')
 		.defaultNow()
 		.$onUpdate(() => new Date())

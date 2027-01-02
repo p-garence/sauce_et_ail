@@ -32,6 +32,7 @@ test.describe.serial('Création de Posts et Affichage Individuel', () => {
 		await page.locator('button:has-text("Suivant")').click();
 		await page.locator('button:has-text("Suivant")').click();
 		await page.locator('button:has-text("Suivant")').click();
+		await page.locator('button:has-text("Suivant")').click();
 		await page.locator('button:has-text("Terminer")').click();
 
 		await page.waitForURL(/.*\/flux/);
@@ -146,6 +147,7 @@ test.describe.serial('Création de Posts et Affichage Individuel', () => {
 		await expect(editSensitive.locator('input[type="checkbox"]')).toBeChecked();
 		await editSensitive.locator('input[type="checkbox"]').uncheck();
 		await page.locator('button.header-save-btn').click();
+		await page.waitForURL((url) => !url.pathname.includes('/modifier_post/'));
 
 		await page.goto(`/post/${sensitivePostId}`);
 		await expect(page.locator('article.post .sensitive-overlay')).toHaveCount(0);

@@ -167,7 +167,7 @@
 	let visibility = $state<PostVisibility>(untrack(() => data.post.visibility));
 
 	const initialSingleSlideSensitive = untrack(
-		() => items.length === 1 && Boolean(items[0]?.isSensitive)
+		() => items.length === 1 && items[0]?.type === 'text' && Boolean(items[0]?.isSensitive)
 	);
 	let isSensitive = $state(
 		untrack(() => Boolean(data.post.isSensitive) || initialSingleSlideSensitive)
@@ -239,7 +239,7 @@
 			];
 			currentIndex = 0;
 		} else {
-			if (items.length === 1 && items[0].isSensitive) {
+			if (items.length === 1 && items[0].type === 'text' && items[0].isSensitive) {
 				isSensitive = true;
 				sensitiveReasons = normalizeSensitiveReasons([
 					...sensitiveReasons,
@@ -428,12 +428,14 @@
 					onAddText={postEditor.addTextPanel}
 				/>
 
-				{#if items[currentIndex] && items.length > 1}
+				{#if items[currentIndex]}
 					<div class="slide-sensitive-section">
 						<SensitiveContentEditor
 							compact
 							disabled={isSensitive}
-							label={t('publish.sensitive.toggleSlide', { index: currentIndex + 1 })}
+							label={items.length > 1
+								? t('publish.sensitive.toggleSlide', { index: currentIndex + 1 })
+								: t('publish.sensitive.toggleMedia')}
 							hint={isSensitive ? t('publish.sensitive.postAlreadyMaskedHint') : ''}
 							bind:isSensitive={
 								() => Boolean(items[currentIndex].isSensitive),

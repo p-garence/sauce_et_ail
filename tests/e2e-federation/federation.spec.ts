@@ -42,6 +42,7 @@ async function bootstrapAdmin(page: Page, baseUrl: string, username: string, dis
 		await page.locator('button:has-text("Suivant")').click();
 		await page.locator('button:has-text("Suivant")').click();
 		await page.locator('button:has-text("Suivant")').click();
+		await page.locator('button:has-text("Suivant")').click();
 		await page.locator('button:has-text("Terminer")').click();
 		await page.waitForURL(/\/flux/, { timeout: 15000 });
 	}
@@ -79,6 +80,7 @@ async function createUserViaInvite(
 	await newPage.waitForURL(/(\/setup|\/flux)/, { timeout: 15000 });
 	if (newPage.url().includes('/setup')) {
 		await newPage.locator('input#name').fill(displayName);
+		await newPage.locator('button:has-text("Suivant")').click();
 		await newPage.locator('button:has-text("Suivant")').click();
 		await newPage.locator('button:has-text("Suivant")').click();
 		await newPage.locator('button:has-text("Suivant")').click();

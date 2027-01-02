@@ -1,19 +1,18 @@
 <!--
   @component AdminSettingsPage
   @domain admin
-  @description Page d'administration centrale pour la configuration en direct de tous les paramètres du serveur et de l'instance.
-  @responsibilities
-    - Fournir une navigation par onglets sobres pour les 4 domaines de configuration.
-    - Afficher les messages de confirmation d'action.
-    - Déléguer l'édition à chaque sous-composant spécialisé.
+  @description Page d'administration centrale pour la configuration de l'instance :
+  accès public/privé et identité en premier plan, paramètres médias et réglages avancés.
 -->
 <script lang="ts">
+	import { browser } from '$app/env';
+	import { untrack } from 'svelte';
+	import { page } from '$app/state';
 	import type { PageData, ActionData } from './$types';
+	import AdminInstanceAccessCard from '#lib/components/admin/settings/AdminInstanceAccessCard.svelte';
 	import AdminGeneralSettings from '#lib/components/admin/settings/AdminGeneralSettings.svelte';
-	import AdminPrivacySettings from '#lib/components/admin/settings/AdminPrivacySettings.svelte';
-	import AdminPerformanceSettings from '#lib/components/admin/settings/AdminPerformanceSettings.svelte';
 	import AdminMediaSettings from '#lib/components/admin/settings/AdminMediaSettings.svelte';
-	import AdminDefaultsSettings from '#lib/components/admin/settings/AdminDefaultsSettings.svelte';
+	import AdminPerformanceSettings from '#lib/components/admin/settings/AdminPerformanceSettings.svelte';
 	import Alert from '#lib/components/ui/Alert.svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import { isOwner } from '#lib/permissions/roles.ts';
@@ -25,11 +24,36 @@
 
 	let { data, form }: Props = $props();
 
-	type SettingsTab = 'general' | 'privacy' | 'performance' | 'media' | 'defaults';
-	let activeTab = $state<SettingsTab>('general');
+	type SettingsTab = 'general' | 'media' | 'performance';
 
 	let instanceSettings = $derived(data.instanceSettings);
 	let userIsOwner = $derived(isOwner(data.sessionUser?.role));
+
+	function resolveTabFromUrl(isOwnerUser: boolean): SettingsTab {
+		if (!isOwnerUser) return 'general';
+		const raw = page.url.searchParams.get('tab');
+		if (raw === 'media' || raw === 'performance') return raw;
+		return 'general';
+	}
+
+	let activeTab = $state<SettingsTab>(untrack(() => resolveTabFromUrl(userIsOwner)));
+
+	$effect(() => {
+		activeTab = resolveTabFromUrl(userIsOwner);
+	});
+
+	function selectTab(tab: SettingsTab) {
+		activeTab = tab;
+		if (browser) {
+			const nextUrl = new URL(window.location.href);
+			if (tab === 'general') {
+				nextUrl.searchParams.delete('tab');
+			} else {
+				nextUrl.searchParams.set('tab', tab);
+			}
+			window.history.replaceState(window.history.state, '', nextUrl);
+		}
+	}
 </script>
 
 <div class="admin-page admin-settings-container">
@@ -54,7 +78,7 @@
 			role="tab"
 			aria-selected={activeTab === 'general'}
 			class={['tab-btn', { active: activeTab === 'general' }]}
-			onclick={() => (activeTab = 'general')}
+			onclick={() => selectTab('general')}
 		>
 			{t('admin.settings.tabGeneral')}
 		</button>
@@ -62,53 +86,34 @@
 			<button
 				type="button"
 				role="tab"
-				aria-selected={activeTab === 'privacy'}
-				class={['tab-btn', { active: activeTab === 'privacy' }]}
-				onclick={() => (activeTab = 'privacy')}
+				aria-selected={activeTab === 'media'}
+				class={['tab-btn', { active: activeTab === 'media' }]}
+				onclick={() => selectTab('media')}
 			>
-				{t('admin.settings.tabPrivacy')}
+				{t('admin.settings.tabMedia')}
 			</button>
 			<button
 				type="button"
 				role="tab"
 				aria-selected={activeTab === 'performance'}
 				class={['tab-btn', { active: activeTab === 'performance' }]}
-				onclick={() => (activeTab = 'performance')}
+				onclick={() => selectTab('performance')}
 			>
 				{t('admin.settings.tabPerformance')}
 			</button>
-			<button
-				type="button"
-				role="tab"
-				aria-selected={activeTab === 'media'}
-				class={['tab-btn', { active: activeTab === 'media' }]}
-				onclick={() => (activeTab = 'media')}
-			>
-				{t('admin.settings.tabMedia')}
-			</button>
 		{/if}
-		<button
-			type="button"
-			role="tab"
-			aria-selected={activeTab === 'defaults'}
-			class={['tab-btn', { active: activeTab === 'defaults' }]}
-			onclick={() => (activeTab = 'defaults')}
-		>
-			{t('admin.settings.tabDefaults')}
-		</button>
 	</div>
 
 	<div class="tab-content">
 		{#if activeTab === 'general'}
+			{#if userIsOwner}
+				<AdminInstanceAccessCard privacySettings={instanceSettings.privacySettings} />
+			{/if}
 			<AdminGeneralSettings generalSettings={instanceSettings.generalSettings} />
-		{:else if activeTab === 'privacy' && userIsOwner}
-			<AdminPrivacySettings privacySettings={instanceSettings.privacySettings} />
-		{:else if activeTab === 'performance' && userIsOwner}
-			<AdminPerformanceSettings performanceSettings={instanceSettings.performanceSettings} />
 		{:else if activeTab === 'media' && userIsOwner}
 			<AdminMediaSettings mediaSettings={instanceSettings.mediaSettings} />
-		{:else if activeTab === 'defaults'}
-			<AdminDefaultsSettings contentDefaults={instanceSettings.contentDefaults} />
+		{:else if activeTab === 'performance' && userIsOwner}
+			<AdminPerformanceSettings performanceSettings={instanceSettings.performanceSettings} />
 		{/if}
 	</div>
 </div>
@@ -128,5 +133,8 @@
 
 	.tab-content {
 		padding-top: 4px;
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
 	}
 </style>

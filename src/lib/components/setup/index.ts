@@ -6,4 +6,5 @@
 export { default as SetupProfileStep } from './SetupProfileStep.svelte';
 export { default as SetupPrivacyStep } from './SetupPrivacyStep.svelte';
 export { default as SetupFeedsStep } from './SetupFeedsStep.svelte';
+export { default as SetupNotificationsStep } from './SetupNotificationsStep.svelte';
 export { default as SetupFinishStep } from './SetupFinishStep.svelte';

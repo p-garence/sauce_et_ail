@@ -139,7 +139,7 @@ test.describe
 
 		// Vérifie que la sauvegarde des paramètres multimédias dans /admin/settings n'écrase pas le plafond d'instance
 		await adminPage.goto('/admin/settings');
-		await adminPage.click('button[role="tab"]:has-text("Médias et stockage")');
+		await adminPage.click('button[role="tab"]:has-text("Médias")');
 		await adminPage.click('form[action*="saveMedia"] button[type="submit"]');
 		await adminPage.waitForLoadState('networkidle');
 		await adminPage.goto('/admin/storage');
@@ -179,12 +179,13 @@ test.describe
 			await expect(userPage.locator('a[href="/admin/actions"]')).toHaveCount(0);
 
 			await userPage.goto('/admin/settings');
-			await expect(userPage.locator('button[role="tab"]:has-text("Confidentialité")')).toHaveCount(
-				0
-			);
-			await expect(
-				userPage.locator('button[role="tab"]:has-text("Médias et stockage")')
-			).toHaveCount(0);
+			await expect(userPage.locator('button[role="tab"]:has-text("Médias")')).toHaveCount(0);
+			await expect(userPage.locator('button[role="tab"]:has-text("Avancé")')).toHaveCount(0);
+
+			// Le co-admin accède à /admin/defaults pour les flux/groupes par défaut, mais sans le quota ni la confidentialité owner
+			await userPage.goto('/admin/defaults');
+			await expect(userPage.locator('form[action*="saveDefaults"]')).toBeVisible();
+			await expect(userPage.locator('form[action*="saveDefaultQuota"]')).toHaveCount(0);
 
 			// Les API critiques sont refusées en 403 au co-admin
 			const backupExportRes = await userPage.request.get('/api/admin/backups/export');

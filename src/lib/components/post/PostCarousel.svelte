@@ -53,8 +53,8 @@
 
 	<div class="post-carousel" bind:this={carouselElement} onscroll={handleScroll}>
 		{#each mediaUrls as media, index (index)}
-			{@const isSlideSensitive = !ignoreSlideSensitivity && Boolean(media.isSensitive)}
-			{@const isSlideMasked = isSlideSensitive && !revealedSlides[index]}
+			{const isSlideSensitive = $derived(!ignoreSlideSensitivity && Boolean(media.isSensitive))}
+			{const isSlideMasked = $derived(isSlideSensitive && !revealedSlides[index])}
 			<div class="carousel-item">
 				{#if isSlideMasked}
 					<SensitiveOverlay

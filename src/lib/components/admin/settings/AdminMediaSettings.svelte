@@ -23,18 +23,12 @@
 	// svelte-ignore state_referenced_locally
 	let maxMediaSizeMb = $state(mediaSettings.maxMediaSizeMb);
 	// svelte-ignore state_referenced_locally
-	let defaultStorageQuotaGb = $state(
-		Math.round((mediaSettings.defaultStorageQuotaBytes / (1024 * 1024 * 1024)) * 10) / 10
-	);
-	// svelte-ignore state_referenced_locally
 	let orphanGracePeriodHours = $state(mediaSettings.orphanGracePeriodHours);
 	// svelte-ignore state_referenced_locally
 	let storyDurationHours = $state(mediaSettings.storyDurationHours);
 
 	$effect(() => {
 		maxMediaSizeMb = mediaSettings.maxMediaSizeMb;
-		defaultStorageQuotaGb =
-			Math.round((mediaSettings.defaultStorageQuotaBytes / (1024 * 1024 * 1024)) * 10) / 10;
 		orphanGracePeriodHours = mediaSettings.orphanGracePeriodHours;
 		storyDurationHours = mediaSettings.storyDurationHours;
 	});
@@ -77,26 +71,6 @@
 				/>
 				<span class="field-hint">
 					{t('admin.media.maxMediaSizeHint')}
-				</span>
-			</div>
-
-			<div class="form-group">
-				<label for="defaultStorageQuotaGb" class="form-label">
-					{t('admin.media.defaultQuotaLabel')}
-				</label>
-				<input
-					type="number"
-					id="defaultStorageQuotaGb"
-					name="defaultStorageQuotaGb"
-					class="form-input"
-					min="0.1"
-					max="100"
-					step="0.1"
-					bind:value={defaultStorageQuotaGb}
-					required
-				/>
-				<span class="field-hint">
-					{t('admin.media.defaultQuotaHint')}
 				</span>
 			</div>
 

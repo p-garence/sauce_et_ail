@@ -94,6 +94,7 @@
 		"navSystemPost": "System post",
 		"groupConfig": "Configuration",
 		"navSettings": "Server settings",
+		"navDefaults": "New members",
 		"navFederation": "Federation",
 		"navAlgorithms": "Algorithms",
 		"navAppearance": "Appearance & packs",
@@ -141,16 +142,20 @@
 		"cardAppearanceDesc": "Manage official instance icon packs and emoji collections.",
 		"cardBackupsDesc": "PostgreSQL database backups and media snapshots.",
 		"cardUpdatesDesc": "Check for new releases on the Docker registry and update in one click.",
-		"cardActionsDesc": "Maintenance, purge, test tools, and data generation."
+		"cardActionsDesc": "Maintenance, purge, test tools, and data generation.",
+		"statusPublicBadge": "Public instance",
+		"statusPrivateBadge": "Private instance"
 	},
 	"settings": {
 		"title": "Server settings",
-		"desc": "Live configuration of instance constants, quotas, limits, and visibility rules.",
-		"tabGeneral": "Identity",
-		"tabPrivacy": "Privacy & access",
-		"tabPerformance": "Performance & limits",
-		"tabMedia": "Media & storage",
-		"tabDefaults": "Default content"
+		"desc": "Public/private access, identity, media rules, and advanced instance limits.",
+		"tabGeneral": "General & Access",
+		"tabPerformance": "Advanced (Performance)",
+		"tabMedia": "Media"
+	},
+	"defaultsPage": {
+		"title": "Defaults (New members)",
+		"desc": "Configure the default feeds, groups, invite allowance, storage quota, and initial privacy settings assigned to each new account."
 	},
 	"general": {
 		"cardTitle": "Instance identity",
@@ -250,15 +255,19 @@
 		"maxCommentLengthLabel": "Maximum comment length (characters)",
 		"maxUsersSearchLimitLabel": "Max results for user search",
 		"saving": "Saving...",
-		"saveButton": "Save performance settings"
+		"saveButton": "Save performance settings",
+		"resetButton": "Reset to defaults"
 	},
 	"media": {
-		"cardTitle": "Media storage & management",
-		"cardDesc": "Configure transfer limits and expiration rules for files hosted on the server.",
+		"cardTitle": "Media settings",
+		"cardDesc": "Configure max upload size, story lifetime, and orphaned file grace period.",
 		"maxMediaSizeLabel": "Max raw size per uploaded file (MB)",
 		"maxMediaSizeHint": "Maximum size accepted on HTTP upload (before server WebP / MP4 compression). Protects memory and CPU from oversized transfers.",
+		"defaultQuotaCardTitle": "Default storage quota",
+		"defaultQuotaCardDesc": "Disk space automatically granted to each new member joining the instance.",
 		"defaultQuotaLabel": "Default storage quota per account (GB)",
 		"defaultQuotaHint": "Total disk space allocated per account. Calculated from the final size of compressed files stored on disk.",
+		"saveQuotaButton": "Save default quota",
 		"orphanGraceLabel": "Orphaned files grace period (hours)",
 		"orphanGraceHint": "Delay before an unattached file becomes eligible for cleanup (protects active drafts).",
 		"storyDurationLabel": "Story lifetime (hours)",

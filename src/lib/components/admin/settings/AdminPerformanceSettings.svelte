@@ -18,6 +18,7 @@
 
 	let { performanceSettings }: Props = $props();
 	let isSaving = $state(false);
+	let isResetting = $state(false);
 
 	// svelte-ignore state_referenced_locally
 	let postsPerScroll = $state(performanceSettings.postsPerScroll);
@@ -76,6 +77,7 @@
 			return async ({ update }) => {
 				await update({ reset: false });
 				isSaving = false;
+				isResetting = false;
 			};
 		})}
 		class="settings-form"
@@ -292,7 +294,19 @@
 		</div>
 
 		<div class="form-actions">
-			<button type="submit" class="btn-save" disabled={isSaving}>
+			<button
+				type="submit"
+				formaction="?/resetPerformance"
+				formnovalidate
+				class="btn-reset"
+				disabled={isSaving || isResetting}
+				onclick={() => {
+					isResetting = true;
+				}}
+			>
+				{t('admin.performance.resetButton')}
+			</button>
+			<button type="submit" class="btn-save" disabled={isSaving || isResetting}>
 				{isSaving ? t('admin.performance.saving') : t('admin.performance.saveButton')}
 			</button>
 		</div>
@@ -302,5 +316,34 @@
 <style>
 	.form-grid {
 		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	}
+
+	.form-actions {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+
+	.btn-reset {
+		padding: 9px 14px;
+		border-radius: var(--radius-sm);
+		border: 1px solid var(--border-strong);
+		background: var(--bg-surface);
+		color: var(--text-secondary);
+		font-size: 0.86rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.btn-reset:hover:not(:disabled) {
+		background: var(--bg-subtle);
+		color: var(--text-primary);
+	}
+
+	.btn-reset:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 </style>

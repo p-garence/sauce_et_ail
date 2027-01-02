@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { PageData } from './$types';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { formatBytes } from '#lib/utils/format.ts';
 	import { t } from '#lib/i18n/index.ts';
@@ -11,6 +12,9 @@
 
 	let { data }: Props = $props();
 	let userIsOwner = $derived(isOwner(data.sessionUser?.role));
+	let isPublicInstance = $derived(
+		page.data.instanceSettings?.privacySettings?.isPublicInstance !== false
+	);
 </script>
 
 <!--
@@ -30,6 +34,17 @@
 				{t('admin.dashboard.desc')}
 			</p>
 		</div>
+		<a
+			href={resolve('admin/settings')}
+			class={['instance-status-pill', { private: !isPublicInstance }]}
+		>
+			<span class="status-dot" aria-hidden="true"></span>
+			<span>
+				{isPublicInstance
+					? t('admin.dashboard.statusPublicBadge')
+					: t('admin.dashboard.statusPrivateBadge')}
+			</span>
+		</a>
 	</header>
 
 	<!-- CARTES DE MÉTRIQUES PRINCIPALES -->
@@ -299,5 +314,34 @@
 		font-size: 0.85rem;
 		color: var(--text-muted);
 		line-height: 1.4;
+	}
+
+	.instance-status-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		padding: 7px 14px;
+		border-radius: var(--radius-full);
+		font-size: 0.84rem;
+		font-weight: 600;
+		text-decoration: none;
+		background: var(--success-soft);
+		color: var(--success-text);
+		border: 1px solid var(--success-border);
+		white-space: nowrap;
+		align-self: flex-start;
+	}
+
+	.instance-status-pill.private {
+		background: var(--warning-soft);
+		color: var(--warning-text);
+		border-color: var(--warning-border);
+	}
+
+	.status-dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: currentColor;
 	}
 </style>

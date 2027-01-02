@@ -94,6 +94,7 @@
 		"navSystemPost": "Post système",
 		"groupConfig": "Configuration",
 		"navSettings": "Paramètres du serveur",
+		"navDefaults": "Nouveaux membres",
 		"navFederation": "Fédération",
 		"navAlgorithms": "Algorithmes",
 		"navAppearance": "Apparence et packs",
@@ -141,16 +142,20 @@
 		"cardAppearanceDesc": "Gestion des packs d'icônes et d'émojis officiels de l'instance.",
 		"cardBackupsDesc": "Sauvegardes de la base de données PostgreSQL et snapshots médias.",
 		"cardUpdatesDesc": "Vérification des nouvelles versions sur le registre Docker et mise à jour en un clic.",
-		"cardActionsDesc": "Maintenance, purge, outils de test et génération de données."
+		"cardActionsDesc": "Maintenance, purge, outils de test et génération de données.",
+		"statusPublicBadge": "Instance publique",
+		"statusPrivateBadge": "Instance privée"
 	},
 	"settings": {
 		"title": "Paramètres du serveur",
-		"desc": "Configuration en direct des constantes, quotas, limites et règles de visibilité de l'instance.",
-		"tabGeneral": "Identité",
-		"tabPrivacy": "Confidentialité et accès",
-		"tabPerformance": "Performances et limites",
-		"tabMedia": "Médias et stockage",
-		"tabDefaults": "Contenus par défaut"
+		"desc": "Accès public/privé, identité, règles médias et réglages avancés de l'instance.",
+		"tabGeneral": "Général & Accès",
+		"tabPerformance": "Avancé (Performances)",
+		"tabMedia": "Médias"
+	},
+	"defaultsPage": {
+		"title": "Valeurs par défaut (Nouveaux membres)",
+		"desc": "Configurez les flux, groupes, invitations, le quota de stockage et la confidentialité attribués automatiquement à chaque nouveau compte."
 	},
 	"general": {
 		"cardTitle": "Identité de l'instance",
@@ -250,15 +255,19 @@
 		"maxCommentLengthLabel": "Longueur maximale d'un commentaire (caractères)",
 		"maxUsersSearchLimitLabel": "Plafond max de résultats pour la recherche utilisateur",
 		"saving": "Enregistrement...",
-		"saveButton": "Enregistrer les paramètres de performance"
+		"saveButton": "Enregistrer les paramètres de performance",
+		"resetButton": "Réinitialiser par défaut"
 	},
 	"media": {
-		"cardTitle": "Stockage et gestion des médias",
-		"cardDesc": "Configurez les plafonds de transfert et les règles d'expiration des fichiers hébergés sur le serveur.",
+		"cardTitle": "Paramètres des médias",
+		"cardDesc": "Configurez la taille maximale d'envoi, la durée des stories et la période de grâce des fichiers orphelins.",
 		"maxMediaSizeLabel": "Poids brut maximal par fichier envoyé (Mo)",
 		"maxMediaSizeHint": "Poids maximal accepté à l'envoi HTTP (avant compression serveur WebP / MP4). Protège la mémoire et le processeur contre les transferts géants.",
+		"defaultQuotaCardTitle": "Quota de stockage par défaut",
+		"defaultQuotaCardDesc": "Espace disque attribué automatiquement à chaque nouveau membre inscrit sur l'instance.",
 		"defaultQuotaLabel": "Quota de stockage par défaut par compte (Go)",
 		"defaultQuotaHint": "Espace disque cumulé alloué par compte. Calculé sur la taille finale des fichiers réels compressés conservés sur le disque.",
+		"saveQuotaButton": "Enregistrer le quota par défaut",
 		"orphanGraceLabel": "Période de grâce des fichiers orphelins (heures)",
 		"orphanGraceHint": "Délai avant qu'un fichier non rattaché soit éligible à la purge (protège les brouillons en cours).",
 		"storyDurationLabel": "Durée de validité des stories (heures)",

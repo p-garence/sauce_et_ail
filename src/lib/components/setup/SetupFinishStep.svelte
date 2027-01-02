@@ -2,14 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onMount } from 'svelte';
-	import SettingsToggle from '#lib/components/settings/ui/SettingsToggle.svelte';
 	import { t } from '#lib/i18n/index.ts';
-	import {
-		getPushSubscriptionState,
-		subscribeToPush,
-		unsubscribeFromPush
-	} from '#lib/client/api/pushNotifications.ts';
 
 	/**
 	 * Propriétés du composant SetupFinishStep
@@ -48,74 +41,12 @@
 	}: Props = $props();
 
 	let isLoadingForm = $state(false);
-
-	// États Web Push
-	let pushSupported = $state(true);
-	let iosNeedsInstall = $state(false);
-	let pushPermission = $state<NotificationPermission>('default');
-	let pushSubscribed = $state(false);
-	let isTogglingPush = $state(false);
-	let pushFeedback = $state<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
-
-	onMount(async () => {
-		const pushState = await getPushSubscriptionState();
-		pushSupported = pushState.isSupported;
-		iosNeedsInstall = pushState.isIosNeedsInstall;
-		pushPermission = pushState.permission;
-		pushSubscribed = pushState.isSubscribed;
-	});
-
-	async function handlePushToggle() {
-		if (isTogglingPush) return;
-		isTogglingPush = true;
-		pushFeedback = null;
-
-		try {
-			if (pushSubscribed) {
-				const res = await unsubscribeFromPush();
-				if (res.success) {
-					pushSubscribed = false;
-					pushFeedback = {
-						type: 'info',
-						message: res.message || t('auth.setup.pushDisabledFeedback')
-					};
-				} else {
-					pushFeedback = {
-						type: 'error',
-						message: res.message || t('auth.setup.pushDisableError')
-					};
-				}
-			} else {
-				const res = await subscribeToPush();
-				if (res.success) {
-					pushSubscribed = true;
-					pushPermission = 'granted';
-					pushFeedback = {
-						type: 'success',
-						message: res.message || t('auth.setup.pushEnabledFeedback')
-					};
-				} else {
-					pushFeedback = {
-						type: 'error',
-						message: res.message || t('auth.setup.pushEnableError')
-					};
-				}
-			}
-		} finally {
-			isTogglingPush = false;
-		}
-	}
 </script>
 
 <!--
   @component SetupFinishStep
   @domain setup
-  @description Étape 4 de l'onboarding : activation optionnelle des notifications push sur l'appareil et finalisation.
-  @responsibilities
-    - Proposer l'activation immédiate des notifications Web Push sur cet appareil
-    - Gérer les états spécifiques des notifications (permission accordée/refusée, iOS PWA, support navigateur)
-    - Soumettre le formulaire final completeSetup avec enrichissement progressif SvelteKit
-    - Transmettre l'ensemble des données d'onboarding (profil, avatar, visibilité)
+  @description Étape 5 de l'onboarding : finalisation et enregistrement de la configuration initiale.
 -->
 
 <form
@@ -145,51 +76,7 @@
 
 	<div class="step-content center-content">
 		<h2 class="title">{t('auth.setup.finishTitle')}</h2>
-
-		<!-- Activation des notifications Push sur cet appareil -->
-		<div class="notification-setup-box">
-			{#if pushFeedback}
-				<div
-					class={[
-						'alert-box',
-						'mini',
-						{
-							error: pushFeedback.type === 'error',
-							success: pushFeedback.type === 'success',
-							info: pushFeedback.type === 'info'
-						}
-					]}
-				>
-					{pushFeedback.message}
-				</div>
-			{/if}
-
-			{#if iosNeedsInstall}
-				<div class="ios-install-box">
-					<div class="ios-content">
-						<strong>{t('auth.setup.iosInstallTitle')}</strong>
-						<p>{t('auth.setup.iosInstallBody')}</p>
-					</div>
-				</div>
-			{:else if !pushSupported}
-				<div class="push-unsupported-note">
-					{t('auth.setup.pushUnsupported')}
-				</div>
-			{:else if pushPermission === 'denied'}
-				<div class="alert-box error mini">
-					{t('auth.setup.pushDenied')}
-				</div>
-			{:else}
-				<SettingsToggle
-					title={t('auth.setup.pushDeviceTitle')}
-					description={pushSubscribed
-						? t('auth.setup.pushDeviceEnabledDesc')
-						: t('auth.setup.pushDeviceDisabledDesc')}
-					checked={pushSubscribed}
-					onchange={handlePushToggle}
-				/>
-			{/if}
-		</div>
+		<p class="finish-subtitle">{t('auth.setup.finishSubtitle')}</p>
 
 		<div class="actions space-between" style="width: 100%; margin-top: 32px;">
 			<button type="button" class="btn-secondary" onclick={onPrev}>{t('auth.setup.back')}</button>
@@ -207,38 +94,10 @@
 		padding-bottom: 48px;
 	}
 
-	.notification-setup-box {
-		margin-top: 24px;
-		padding: 16px;
-		background: var(--bg-page);
-		border: 1px solid var(--border-default);
-		border-radius: 10px;
-		text-align: left;
-	}
-	.push-unsupported-note {
-		font-size: 0.85rem;
-		color: var(--text-faint);
-		text-align: center;
-		padding: 4px 0;
-	}
-	.ios-install-box {
-		display: flex;
-		align-items: flex-start;
-		gap: 12px;
-		padding: 8px 0;
-		font-size: 0.85rem;
-	}
-
-	.ios-content strong {
-		display: block;
-		margin-bottom: 4px;
-		color: var(--text-heading);
-		font-size: 0.85rem;
-	}
-	.ios-content p {
-		margin: 0;
+	.finish-subtitle {
+		margin: 8px 0 0;
 		color: var(--text-muted);
-		font-size: 0.8rem;
-		line-height: 1.4;
+		font-size: 0.92rem;
+		line-height: 1.45;
 	}
 </style>

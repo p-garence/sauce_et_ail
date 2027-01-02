@@ -10,8 +10,12 @@
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
 	import type { User } from '#lib/types/index.ts';
+	import { getWikiUrl } from '#lib/utils/wiki.ts';
 	import {
 		getPushSubscriptionState,
+		isIosNeedsInstall,
+		isMobileNeedsInstall,
+		isPushSupported,
 		subscribeToPush,
 		unsubscribeFromPush
 	} from '#lib/client/api/pushNotifications.ts';
@@ -52,8 +56,11 @@
 	}
 
 	// 4. Gestion Web Push par appareil
-	let pushSupported = $state(true);
-	let iosNeedsInstall = $state(false);
+	const installWikiUrl = getWikiUrl('utilisation/installer-telephone/');
+
+	let pushSupported = $state(isPushSupported());
+	let iosNeedsInstall = $state(isIosNeedsInstall());
+	let mobileNeedsInstall = $state(isMobileNeedsInstall() || isIosNeedsInstall());
 	let pushPermission = $state<NotificationPermission>('default');
 	let pushSubscribed = $state(false);
 	let isTogglingPush = $state(false);
@@ -63,12 +70,17 @@
 		const state = await getPushSubscriptionState();
 		pushSupported = state.isSupported;
 		iosNeedsInstall = state.isIosNeedsInstall;
+		mobileNeedsInstall = state.isMobileNeedsInstall || state.isIosNeedsInstall;
 		pushPermission = state.permission;
 		pushSubscribed = state.isSubscribed;
 	});
 
-	async function handlePushToggle() {
-		if (isTogglingPush) return;
+	async function handlePushToggle(e: Event) {
+		const input = e.currentTarget as HTMLInputElement | null;
+		if (isTogglingPush) {
+			if (input) input.checked = pushSubscribed;
+			return;
+		}
 		isTogglingPush = true;
 		pushFeedback = null;
 
@@ -82,6 +94,7 @@
 						message: res.message || t('settings.notifications.disabledFallback')
 					};
 				} else {
+					if (input) input.checked = pushSubscribed;
 					pushFeedback = {
 						type: 'error',
 						message: res.message || t('settings.notifications.disableErrorFallback')
@@ -89,6 +102,9 @@
 				}
 			} else {
 				const res = await subscribeToPush();
+				if (typeof Notification !== 'undefined') {
+					pushPermission = Notification.permission;
+				}
 				if (res.success) {
 					pushSubscribed = true;
 					pushPermission = 'granted';
@@ -97,6 +113,7 @@
 						message: res.message || t('settings.notifications.enabledFallback')
 					};
 				} else {
+					if (input) input.checked = pushSubscribed;
 					pushFeedback = {
 						type: 'error',
 						message: res.message || t('settings.notifications.enableErrorFallback')
@@ -135,36 +152,45 @@
 		</div>
 	{/if}
 
-	{#if iosNeedsInstall}
+	{#if mobileNeedsInstall}
 		<div class="ios-install-box">
 			<span class="ios-icon"><Icon name="nav.notifications" size={22} /></span>
 			<div class="ios-content">
-				<strong>{t('settings.notifications.iosInstallTitle')}</strong>
-				<p>
-					{t('settings.notifications.iosInstallPrefix')}
-					<strong>{t('settings.notifications.iosShareButton')}</strong>
-					{t('settings.notifications.iosInstallMiddle')}
-					<strong>{t('settings.notifications.iosAddToHome')}</strong>.
-				</p>
+				<strong>{t('auth.setup.installAppTitle')}</strong>
+				<p>{t('auth.setup.installAppBody')}</p>
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
+				<a
+					href={installWikiUrl}
+					target="_blank"
+					rel="noopener noreferrer"
+					class="install-wiki-link"
+				>
+					{t('auth.setup.installWikiLink')} ↗
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			</div>
 		</div>
-	{:else if !pushSupported}
-		<div class="alert-box error">
-			{t('settings.notifications.unsupportedError')}
-		</div>
-	{:else if pushPermission === 'denied'}
-		<div class="alert-box error">
-			{t('settings.notifications.deniedError')}
-		</div>
-	{:else}
-		<SettingsToggle
-			title={t('settings.notifications.enableOnDeviceTitle')}
-			description={pushSubscribed
-				? t('settings.notifications.enableOnDeviceDescOn')
-				: t('settings.notifications.enableOnDeviceDescOff')}
-			checked={pushSubscribed}
-			onchange={handlePushToggle}
-		/>
+	{/if}
+
+	{#if !iosNeedsInstall}
+		{#if !pushSupported}
+			<div class="alert-box error">
+				{t('settings.notifications.unsupportedError')}
+			</div>
+		{:else if pushPermission === 'denied'}
+			<div class="alert-box error">
+				{t('settings.notifications.deniedError')}
+			</div>
+		{:else}
+			<SettingsToggle
+				title={t('settings.notifications.enableOnDeviceTitle')}
+				description={pushSubscribed
+					? t('settings.notifications.enableOnDeviceDescOn')
+					: t('settings.notifications.enableOnDeviceDescOff')}
+				checked={pushSubscribed}
+				onchange={handlePushToggle}
+			/>
+		{/if}
 	{/if}
 </SettingsCard>
 
@@ -263,5 +289,20 @@
 		font-size: 0.85rem;
 		margin: 0;
 		line-height: 1.4;
+	}
+	.install-wiki-link {
+		display: inline-flex;
+		align-items: center;
+		margin-top: 8px;
+		padding: 6px 12px;
+		border-radius: var(--radius-sm);
+		background: var(--accent);
+		color: var(--text-on-accent);
+		text-decoration: none;
+		font-size: 0.82rem;
+		font-weight: 600;
+	}
+	.install-wiki-link:hover {
+		background: var(--accent-hover);
 	}
 </style>

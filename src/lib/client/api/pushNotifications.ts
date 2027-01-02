@@ -25,6 +25,37 @@ export function isPushSupported(): boolean {
 }
 
 /**
+ * Indique si l'application tourne actuellement en mode PWA installée (standalone).
+ */
+export function isAppInstalledStandalone(): boolean {
+	if (!browser) return false;
+	return (
+		('standalone' in window.navigator &&
+			Boolean((window.navigator as unknown as { standalone?: boolean }).standalone)) ||
+		window.matchMedia('(display-mode: standalone)').matches ||
+		window.matchMedia('(display-mode: window-controls-overlay)').matches
+	);
+}
+
+/**
+ * Indique si l'appareil courant est un smartphone ou une tablette (Android / iOS).
+ */
+export function isMobileDevice(): boolean {
+	if (!browser) return false;
+	return (
+		/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+		(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+	);
+}
+
+/**
+ * Indique si l'utilisateur est sur mobile/tablette hors mode PWA installée.
+ */
+export function isMobileNeedsInstall(): boolean {
+	return isMobileDevice() && !isAppInstalledStandalone();
+}
+
+/**
  * Indique si l'utilisateur est sur iOS hors mode PWA installée (requis pour activer le Push sur iOS).
  */
 export function isIosNeedsInstall(): boolean {
@@ -34,28 +65,32 @@ export function isIosNeedsInstall(): boolean {
 		/iPad|iPhone|iPod/.test(navigator.userAgent) ||
 		(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-	// Sur iOS, window.navigator.standalone indique si l'app est lancée depuis l'écran d'accueil (PWA)
-	const isStandalone =
-		('standalone' in window.navigator &&
-			(window.navigator as unknown as { standalone: boolean }).standalone) ||
-		window.matchMedia('(display-mode: standalone)').matches;
-
-	return isIos && !isStandalone;
+	return isIos && !isAppInstalledStandalone();
 }
 
 /**
- * Retourne l'état courant de support, permission et souscription Web Push sur cet appareil.
+ * Retourne l'état courant de support, permission, installation PWA et souscription Web Push sur cet appareil.
  */
 export async function getPushSubscriptionState(): Promise<{
 	isSupported: boolean;
 	isIosNeedsInstall: boolean;
+	isInstalled: boolean;
+	isMobile: boolean;
+	isMobileNeedsInstall: boolean;
 	permission: NotificationPermission;
 	isSubscribed: boolean;
 }> {
+	const isInstalled = isAppInstalledStandalone();
+	const isMobile = isMobileDevice();
+	const mobileNeedsInstall = isMobile && !isInstalled;
+
 	if (!isPushSupported()) {
 		return {
 			isSupported: false,
 			isIosNeedsInstall: isIosNeedsInstall(),
+			isInstalled,
+			isMobile,
+			isMobileNeedsInstall: mobileNeedsInstall,
 			permission: 'denied',
 			isSubscribed: false
 		};
@@ -63,11 +98,14 @@ export async function getPushSubscriptionState(): Promise<{
 
 	const permission = Notification.permission;
 	try {
-		const reg = await navigator.serviceWorker.ready;
-		const sub = await reg.pushManager.getSubscription();
+		const reg = await navigator.serviceWorker.getRegistration();
+		const sub = reg ? await reg.pushManager.getSubscription() : null;
 		return {
 			isSupported: true,
 			isIosNeedsInstall: false,
+			isInstalled,
+			isMobile,
+			isMobileNeedsInstall: mobileNeedsInstall,
 			permission,
 			isSubscribed: sub !== null
 		};
@@ -76,6 +114,9 @@ export async function getPushSubscriptionState(): Promise<{
 		return {
 			isSupported: true,
 			isIosNeedsInstall: false,
+			isInstalled,
+			isMobile,
+			isMobileNeedsInstall: mobileNeedsInstall,
 			permission,
 			isSubscribed: false
 		};

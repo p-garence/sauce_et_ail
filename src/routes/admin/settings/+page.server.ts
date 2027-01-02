@@ -1,6 +1,7 @@
 /**
  * @module routes/admin/settings/+page.server
- * @description Contrôleur serveur pour la gestion dynamique des paramètres et constantes de l'instance.
+ * @description Contrôleur serveur pour la configuration de l'instance :
+ * mode public/privé, identité, paramètres médias et réglages avancés (performances).
  */
 
 import { fail } from '@sveltejs/kit';
@@ -11,23 +12,10 @@ import {
 	updateInstanceSettingsSection,
 	setInstancePublicStatus
 } from '#lib/server/instance/instanceSettings.ts';
+import { DEFAULT_PERFORMANCE_SETTINGS } from '#lib/instanceDefaults.ts';
 import { removeInstanceIcon, saveInstanceIcon } from '#lib/server/instance/instanceIcon.ts';
 import { normalizeInstanceDefaultLocale } from '#lib/i18n/config.ts';
-import { notifyRecoInstanceDomainPurge } from '#lib/server/reco/index.ts';
-import type {
-	InstancePrivacySettings,
-	InstancePerformanceSettings,
-	InstanceMediaSettings,
-	InstanceContentDefaults,
-	FeedSource,
-	FeedSortMode,
-	FeedTimeWindow
-} from '#lib/types/index.ts';
-import {
-	VALID_FEED_SOURCES,
-	VALID_FEED_SORT_MODES,
-	VALID_FEED_TIME_WINDOWS
-} from '#lib/constants.ts';
+import type { InstancePerformanceSettings, InstanceMediaSettings } from '#lib/types/index.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	assertAdmin(locals.user);
@@ -86,51 +74,6 @@ export const actions: Actions = {
 		}
 	},
 
-	savePrivacy: async ({ request, locals, url }) => {
-		assertOwner(locals.user);
-		const form = await request.formData();
-
-		try {
-			const prevSettings = await getInstanceSettings();
-			const wasPublicInstance = prevSettings.privacySettings.isPublicInstance !== false;
-			const current = (await getInstanceSettings()).privacySettings;
-			const defaultPostVis = form.get('defaultPostVisibility') as string;
-			const defaultStoryVis = form.get('defaultStoryVisibility') as string;
-
-			const allowedVis: Array<'public' | 'network' | 'followers' | 'private'> =
-				current.isPublicInstance
-					? ['public', 'network', 'followers', 'private']
-					: ['network', 'followers', 'private'];
-
-			const newPrivacy: InstancePrivacySettings = {
-				...current,
-				defaultPostVisibility: (allowedVis as string[]).includes(defaultPostVis)
-					? (defaultPostVis as 'public' | 'network' | 'followers' | 'private')
-					: current.isPublicInstance
-						? 'public'
-						: 'followers',
-				defaultStoryVisibility: (allowedVis as string[]).includes(defaultStoryVis)
-					? (defaultStoryVis as 'public' | 'network' | 'followers' | 'private')
-					: current.isPublicInstance
-						? 'public'
-						: 'followers',
-				defaultRequireFollowRequest: form.get('defaultRequireFollowRequest') === 'on',
-				defaultRequireMessageApproval: form.get('defaultRequireMessageApproval') === 'on',
-				defaultShowFollowers: form.get('defaultShowFollowers') === 'on',
-				defaultShowFollowing: form.get('defaultShowFollowing') === 'on'
-			};
-
-			await updateInstanceSettingsSection('privacySettings', newPrivacy);
-			if (wasPublicInstance && !newPrivacy.isPublicInstance) {
-				void notifyRecoInstanceDomainPurge(url.origin).catch(() => {});
-			}
-			return { success: true, message: 'Paramètres de confidentialité enregistrés.' };
-		} catch (err) {
-			console.error('Erreur savePrivacy:', err);
-			return fail(400, { message: 'Impossible d’enregistrer les paramètres de confidentialité.' });
-		}
-	},
-
 	savePerformance: async ({ request, locals }) => {
 		assertOwner(locals.user);
 		const form = await request.formData();
@@ -173,6 +116,24 @@ export const actions: Actions = {
 		}
 	},
 
+	resetPerformance: async ({ locals }) => {
+		assertOwner(locals.user);
+		try {
+			await updateInstanceSettingsSection('performanceSettings', {
+				...DEFAULT_PERFORMANCE_SETTINGS
+			});
+			return {
+				success: true,
+				message: 'Paramètres de performance réinitialisés aux valeurs par défaut.'
+			};
+		} catch (err) {
+			console.error('Erreur resetPerformance:', err);
+			return fail(400, {
+				message: 'Impossible de réinitialiser les paramètres de performance.'
+			});
+		}
+	},
+
 	saveMedia: async ({ request, locals }) => {
 		assertOwner(locals.user);
 		const form = await request.formData();
@@ -185,13 +146,6 @@ export const actions: Actions = {
 				rawMax !== null && rawMax !== ''
 					? Math.max(1, Math.min(5000, parseInt(rawMax as string, 10) || current.maxMediaSizeMb))
 					: current.maxMediaSizeMb;
-
-			const rawQuota = form.get('defaultStorageQuotaGb');
-			const quotaGb = rawQuota !== null && rawQuota !== '' ? parseFloat(rawQuota as string) : NaN;
-			const defaultStorageQuotaBytes =
-				!Number.isNaN(quotaGb) && quotaGb > 0
-					? Math.round(quotaGb * 1024 * 1024 * 1024)
-					: current.defaultStorageQuotaBytes;
 
 			const rawOrphan = form.get('orphanGracePeriodHours');
 			const orphanGracePeriodHours =
@@ -212,8 +166,8 @@ export const actions: Actions = {
 					: current.storyDurationHours;
 
 			const newMedia: InstanceMediaSettings = {
+				...current,
 				maxMediaSizeMb,
-				defaultStorageQuotaBytes,
 				orphanGracePeriodHours,
 				storyDurationHours,
 				instanceStorageQuotaBytes: current.instanceStorageQuotaBytes ?? null
@@ -224,94 +178,6 @@ export const actions: Actions = {
 		} catch (err) {
 			console.error('Erreur saveMedia:', err);
 			return fail(400, { message: 'Impossible d’enregistrer les paramètres multimédias.' });
-		}
-	},
-
-	saveDefaults: async ({ request, locals }) => {
-		assertAdmin(locals.user);
-		const form = await request.formData();
-
-		try {
-			const current = (await getInstanceSettings()).contentDefaults;
-
-			const rawInvites = form.get('defaultMaxInvites');
-			const defaultMaxInvites =
-				rawInvites !== null && rawInvites !== ''
-					? Math.max(
-							0,
-							Math.min(500, parseInt(rawInvites as string, 10) || current.defaultMaxInvites)
-						)
-					: current.defaultMaxInvites;
-
-			let defaultGroups = current.defaultGroups;
-			const groupsJson = form.get('groupsJson') as string;
-			if (groupsJson) {
-				try {
-					const parsed = JSON.parse(groupsJson);
-					if (Array.isArray(parsed) && parsed.length > 0) {
-						defaultGroups = parsed
-							.filter((g) => g && typeof g.name === 'string' && g.name.trim().length > 0)
-							.map((g) => ({
-								name: g.name.trim(),
-								color:
-									typeof g.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(g.color)
-										? g.color
-										: '#10b981'
-							}));
-					}
-				} catch {
-					// Conservation de defaultGroups existants
-				}
-			}
-
-			let defaultFeeds = current.defaultFeeds;
-			const feedsJson = form.get('feedsJson') as string;
-			if (feedsJson) {
-				try {
-					const parsed = JSON.parse(feedsJson);
-					if (Array.isArray(parsed) && parsed.length > 0) {
-						defaultFeeds = parsed
-							.filter((f) => f && typeof f.name === 'string' && f.name.trim().length > 0)
-							.map((f) => ({
-								name: f.name.trim(),
-								source: (VALID_FEED_SOURCES as readonly string[]).includes(f.source)
-									? (f.source as FeedSource)
-									: 'public',
-								sortMode: (VALID_FEED_SORT_MODES as readonly string[]).includes(f.sortMode)
-									? (f.sortMode as FeedSortMode)
-									: 'chrono',
-								timeWindow: (VALID_FEED_TIME_WINDOWS as readonly string[]).includes(f.timeWindow)
-									? (f.timeWindow as FeedTimeWindow)
-									: '7d'
-							}));
-					}
-				} catch {
-					// Conservation de defaultFeeds existants
-				}
-			}
-
-			const newDefaults: InstanceContentDefaults = {
-				defaultGroups:
-					defaultGroups.length > 0 ? defaultGroups : [{ name: 'Amis proches', color: '#10b981' }],
-				defaultFeeds:
-					defaultFeeds.length > 0
-						? defaultFeeds
-						: [
-								{
-									name: 'Chronologique',
-									source: 'public',
-									sortMode: 'chrono',
-									timeWindow: '7d'
-								}
-							],
-				defaultMaxInvites
-			};
-
-			await updateInstanceSettingsSection('contentDefaults', newDefaults);
-			return { success: true, message: 'Contenus par défaut enregistrés.' };
-		} catch (err) {
-			console.error('Erreur saveDefaults:', err);
-			return fail(400, { message: 'Impossible d’enregistrer les contenus par défaut.' });
 		}
 	},
 

@@ -12,6 +12,7 @@
 		SetupProfileStep,
 		SetupPrivacyStep,
 		SetupFeedsStep,
+		SetupNotificationsStep,
 		SetupFinishStep
 	} from '#lib/components/setup/index.ts';
 	import '#lib/styles/setup.css';
@@ -19,7 +20,7 @@
 	let { data, form } = $props();
 	let user = $derived(data.sessionUser);
 
-	const TOTAL_STEPS = 4;
+	const TOTAL_STEPS = 5;
 	let step = $state(1);
 
 	// Étape 1 : Profil
@@ -113,8 +114,13 @@
 			/>
 		{/if}
 
-		<!-- ÉTAPE 4 : FINALISATION & PUSH NOTIFICATIONS -->
+		<!-- ÉTAPE 4 : NOTIFICATIONS -->
 		{#if step === 4}
+			<SetupNotificationsStep onPrev={prevStep} onNext={nextStep} />
+		{/if}
+
+		<!-- ÉTAPE 5 : FINALISATION -->
+		{#if step === 5}
 			<SetupFinishStep
 				{name}
 				{bio}
@@ -163,7 +169,7 @@
 	}
 	.progress-fill {
 		height: 100%;
-		background: #111827;
+		background: var(--accent);
 		transition: width 0.3s ease;
 	}
 </style>

@@ -33,7 +33,9 @@ function applyDraftSlideSensitivity(
 ): CarouselItem {
 	const { isSensitive, sensitiveReasons } = normalizeSensitiveState(rawSensitive, rawReasons);
 	if (!isSensitive) {
-		const { isSensitive: _s, sensitiveReasons: _r, ...clean } = slide;
+		const clean = { ...slide };
+		delete clean.isSensitive;
+		delete clean.sensitiveReasons;
 		return clean;
 	}
 	return { ...slide, isSensitive: true, sensitiveReasons };

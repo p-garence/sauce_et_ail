@@ -90,7 +90,7 @@
 />
 
 {#if open}
-	<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
+	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<div
 		class="modal-backdrop"
 		role="dialog"
@@ -99,7 +99,13 @@
 		tabindex="-1"
 		onclick={handleBackdropClick}
 	>
-		<div class="modal-card">
+		<form
+			class="modal-card"
+			onsubmit={(e) => {
+				e.preventDefault();
+				void handleSave();
+			}}
+		>
 			<div class="modal-header">
 				<h3>{t('admin.posts.sensitiveModalTitle')}</h3>
 				<button
@@ -127,11 +133,11 @@
 				<button type="button" class="btn-cancel" onclick={onClose} disabled={isSaving}>
 					{t('common.actions.cancel')}
 				</button>
-				<button type="button" class="btn-save" onclick={handleSave} disabled={isSaving}>
+				<button type="submit" class="btn-save" disabled={isSaving}>
 					{isSaving ? t('common.status.loading') : t('common.actions.save')}
 				</button>
 			</div>
-		</div>
+		</form>
 	</div>
 {/if}
 

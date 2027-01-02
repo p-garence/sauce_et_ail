@@ -74,23 +74,24 @@ describe("Logique métier de l'onboarding (/setup)", () => {
 			expect(config.name).toBe('Chronologique');
 			expect(config.source).toBe('public');
 			expect(config.sortMode).toBe('chrono');
-			expect(config.timeWindow).toBe('7d');
+			expect(config.timeWindow).toBe('all');
 			expect(config.hideSeen).toBe(false);
 		});
 	});
 
-	describe('Étape 4 : Calcul de progression du wizard', () => {
-		const TOTAL_STEPS = 4;
+	describe('Calcul de progression du wizard (5 étapes)', () => {
+		const TOTAL_STEPS = 5;
 
 		function getProgressPercentage(step: number): number {
 			return Math.round((step / TOTAL_STEPS) * 100);
 		}
 
 		it("calcule exactement le pourcentage d'avancement pour chaque étape", () => {
-			expect(getProgressPercentage(1)).toBe(25);
-			expect(getProgressPercentage(2)).toBe(50);
-			expect(getProgressPercentage(3)).toBe(75);
-			expect(getProgressPercentage(4)).toBe(100);
+			expect(getProgressPercentage(1)).toBe(20);
+			expect(getProgressPercentage(2)).toBe(40);
+			expect(getProgressPercentage(3)).toBe(60);
+			expect(getProgressPercentage(4)).toBe(80);
+			expect(getProgressPercentage(5)).toBe(100);
 		});
 	});
 });

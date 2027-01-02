@@ -595,14 +595,16 @@
 					onAddText={postEditor.addTextPanel}
 				/>
 
-				{#if publishComposer.items[publishComposer.currentIndex] && publishComposer.items.length > 1}
+				{#if publishComposer.items[publishComposer.currentIndex]}
 					<div class="slide-sensitive-section">
 						<SensitiveContentEditor
 							compact
 							disabled={publishComposer.isSensitive}
-							label={t('publish.sensitive.toggleSlide', {
-								index: publishComposer.currentIndex + 1
-							})}
+							label={publishComposer.items.length > 1
+								? t('publish.sensitive.toggleSlide', {
+										index: publishComposer.currentIndex + 1
+									})
+								: t('publish.sensitive.toggleMedia')}
 							hint={publishComposer.isSensitive ? t('publish.sensitive.postAlreadyMaskedHint') : ''}
 							bind:isSensitive={
 								() => Boolean(publishComposer.items[publishComposer.currentIndex]?.isSensitive),

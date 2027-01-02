@@ -8,58 +8,34 @@ import { instanceSettings, user as userTable, notifications } from '#lib/server/
 import { eq } from 'drizzle-orm';
 import type { InstanceSettingsData } from '#lib/types/index.ts';
 import { getOrSetCached, deleteCached } from '#lib/server/cache.ts';
+import {
+	DEFAULT_ALLOWED_BUILTIN_ICON_PACKS,
+	DEFAULT_CONTENT_DEFAULTS_RAW,
+	DEFAULT_FEDERATION_SETTINGS,
+	DEFAULT_GENERAL_SETTINGS,
+	DEFAULT_ICON_PACK,
+	DEFAULT_MEDIA_SETTINGS,
+	DEFAULT_PERFORMANCE_SETTINGS,
+	DEFAULT_PRIVACY_SETTINGS
+} from '#lib/instanceDefaults.ts';
 
 export type { InstanceSettingsData };
 
 export const DEFAULT_INSTANCE_SETTINGS: InstanceSettingsData = {
 	id: 'default',
-	allowedBuiltinIconPacks: ['lucide', 'original'],
+	allowedBuiltinIconPacks: [...DEFAULT_ALLOWED_BUILTIN_ICON_PACKS],
 	allowedCustomIconSetIds: [],
 	allowedCustomIconSets: [],
-	defaultIconPack: 'lucide',
+	defaultIconPack: DEFAULT_ICON_PACK,
 	defaultIconSet: null,
 	defaultEmojiSets: [],
-	performanceSettings: {
-		postsPerScroll: 8,
-		postsPerGrid: 9,
-		trendingTagsLimit: 10,
-		messagesPerChat: 10,
-		notificationsPerLoad: 6,
-		commentsPerLoad: 5,
-		usersPerPage: 5,
-		maxPostsPerRequest: 48,
-		maxCommentsPerRequest: 50,
-		maxCommentLength: 2000,
-		maxUsersSearchLimit: 20,
-		adminItemsPerPage: 20
-	},
-	privacySettings: {
-		isPublicInstance: true,
-		defaultPostVisibility: 'public',
-		defaultStoryVisibility: 'public',
-		defaultRequireFollowRequest: false,
-		defaultRequireMessageApproval: false,
-		defaultShowFollowers: true,
-		defaultShowFollowing: true
-	},
-	mediaSettings: {
-		maxMediaSizeMb: 1000,
-		defaultStorageQuotaBytes: 2 * 1024 * 1024 * 1024, // 2 Go
-		orphanGracePeriodHours: 2,
-		storyDurationHours: 24,
-		instanceStorageQuotaBytes: null
-	},
+	performanceSettings: { ...DEFAULT_PERFORMANCE_SETTINGS },
+	privacySettings: { ...DEFAULT_PRIVACY_SETTINGS },
+	mediaSettings: { ...DEFAULT_MEDIA_SETTINGS },
 	contentDefaults: {
-		defaultGroups: [{ name: 'Amis proches', color: '#10b981' }],
-		defaultFeeds: [
-			{
-				name: 'Chronologique',
-				source: 'public',
-				sortMode: 'chrono',
-				timeWindow: '7d'
-			}
-		],
-		defaultMaxInvites: 10,
+		defaultGroups: DEFAULT_CONTENT_DEFAULTS_RAW.defaultGroups.map((g) => ({ ...g })),
+		defaultFeeds: DEFAULT_CONTENT_DEFAULTS_RAW.defaultFeeds.map((f) => ({ ...f })),
+		defaultMaxInvites: DEFAULT_CONTENT_DEFAULTS_RAW.defaultMaxInvites,
 		get defaultGroupName() {
 			return this.defaultGroups[0]?.name || 'Amis proches';
 		},
@@ -79,7 +55,7 @@ export const DEFAULT_INSTANCE_SETTINGS: InstanceSettingsData = {
 				tagFilterMode: 'all',
 				includeTags: [],
 				sortMode: this.defaultFeeds[0]?.sortMode || 'chrono',
-				timeWindow: this.defaultFeeds[0]?.timeWindow || '7d',
+				timeWindow: this.defaultFeeds[0]?.timeWindow || 'all',
 				hideSeen: false,
 				showStories: true,
 				blendFeedAId: null,
@@ -88,26 +64,11 @@ export const DEFAULT_INSTANCE_SETTINGS: InstanceSettingsData = {
 			};
 		}
 	},
-	generalSettings: {
-		instanceName: 'Sauce et Ail',
-		instanceDescription: 'Réseau social auto-hébergé respectueux de la vie privée',
-		instanceIconUrl: null,
-		instanceRules: '',
-		defaultLocale: 'fr',
-		maintenanceMode: false
-	},
-	federationSettings: {
-		enabled: true,
-		feedCacheStrategy: 'memory',
-		feedCacheTtlSeconds: 120,
-		directorySyncIntervalMinutes: 15,
-		remoteFetchTimeoutMs: 3000,
-		mediaCacheMaxBytes: 512 * 1024 * 1024, // 512 Mo
-		mediaCacheTtlHours: 24
-	}
+	generalSettings: { ...DEFAULT_GENERAL_SETTINGS },
+	federationSettings: { ...DEFAULT_FEDERATION_SETTINGS }
 };
 
-const SCHEMA_DEFAULT_INSTANCE_NAME = 'Sauce et Ail';
+const SCHEMA_DEFAULT_INSTANCE_NAME = DEFAULT_GENERAL_SETTINGS.instanceName;
 
 function getEnvInstanceName(): string | null {
 	const raw = process.env.INSTANCE_NAME?.trim();
@@ -184,7 +145,7 @@ export async function getInstanceSettings(): Promise<InstanceSettingsData> {
 										name: raw.defaultFeedConfig?.name || 'Chronologique',
 										source: raw.defaultFeedConfig?.source || 'public',
 										sortMode: raw.defaultFeedConfig?.sortMode || 'chrono',
-										timeWindow: raw.defaultFeedConfig?.timeWindow || '7d'
+										timeWindow: raw.defaultFeedConfig?.timeWindow || 'all'
 									}
 								];
 					const defaultMaxInvites =
@@ -215,7 +176,7 @@ export async function getInstanceSettings(): Promise<InstanceSettingsData> {
 								tagFilterMode: 'all',
 								includeTags: [],
 								sortMode: defaultFeeds[0]?.sortMode || 'chrono',
-								timeWindow: defaultFeeds[0]?.timeWindow || '7d',
+								timeWindow: defaultFeeds[0]?.timeWindow || 'all',
 								hideSeen: false,
 								showStories: true,
 								blendFeedAId: null,

@@ -79,6 +79,10 @@ setup("Test de l'Admin-setup, Onboarding et génération des clés", async ({ pa
 		await expect(page.locator('h2')).toContainText('flux');
 		await page.locator('button:has-text("Suivant")').click();
 
+		// Étape Notifications
+		await expect(page.locator('h2')).toContainText('Notifications');
+		await page.locator('button:has-text("Suivant")').click();
+
 		// Étape Finalisation
 		await expect(page.locator('h2')).toContainText('Tout est prêt');
 		await page.locator('button:has-text("Terminer")').click();

@@ -276,6 +276,7 @@
 	},
 	"sensitive": {
 		"togglePost": "Masquer tout le post (contenu sensible)",
+		"toggleMedia": "Masquer le média uniquement (contenu sensible)",
 		"toggleSlide": "Masquer le panneau {index} (contenu sensible)",
 		"postAlreadyMaskedHint": "Tout le post est déjà masqué par un panneau contenu sensible.",
 		"suggestionsLabel": "Suggestions de causes",

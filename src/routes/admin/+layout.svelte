@@ -46,6 +46,7 @@
 	type AdminPath =
 		| '/admin'
 		| '/admin/settings'
+		| '/admin/defaults'
 		| '/admin/federation'
 		| '/admin/algorithms'
 		| '/admin/users'
@@ -125,6 +126,10 @@
 				{
 					href: '/admin/settings',
 					label: t('admin.layout.navSettings')
+				},
+				{
+					href: '/admin/defaults',
+					label: t('admin.layout.navDefaults')
 				},
 				{
 					href: '/admin/federation',

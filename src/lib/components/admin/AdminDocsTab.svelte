@@ -7,13 +7,10 @@
 	 * - Proposer un lien direct vers la documentation unifiée hébergée sur la vitrine (/wiki/)
 	 * - Résumer les points d'administration clés de l'instance
 	 */
-	import { PUBLIC_VITRINE_URL } from '$app/env/public';
 	import { t } from '#lib/i18n/index.ts';
+	import { getWikiUrl } from '#lib/utils/wiki.ts';
 
-	const vitrineBase = (
-		PUBLIC_VITRINE_URL || 'https://sauce-et-ail.delicieux-squelette.xyz'
-	).replace(/\/+$/, '');
-	const wikiUrl = `${vitrineBase}/wiki/`;
+	const wikiUrl = getWikiUrl();
 </script>
 
 <section class="tab-section docs-section">

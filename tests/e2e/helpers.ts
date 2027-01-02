@@ -72,7 +72,11 @@ export async function registerNewUser(
 	await page.waitForSelector('h2:has-text("flux")');
 	await page.locator('button:has-text("Suivant")').click();
 
-	// Étape 4 : Finalisation
+	// Étape 4 : Notifications
+	await page.waitForSelector('h2:has-text("Notifications")');
+	await page.locator('button:has-text("Suivant")').click();
+
+	// Étape 5 : Finalisation
 	await page.waitForSelector('h2:has-text("Tout est prêt")');
 	await page.locator('button:has-text("Terminer")').click();
 

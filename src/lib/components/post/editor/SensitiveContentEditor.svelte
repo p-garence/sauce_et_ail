@@ -34,6 +34,7 @@
 	}: Props = $props();
 
 	let customInput = $state('');
+	let customInputEl = $state<HTMLInputElement | null>(null);
 
 	const presetKeys = ['nudity', 'violence', 'spoiler', 'flashingLights'] as const;
 	let presets = $derived(presetKeys.map((k) => t(`publish.sensitive.presets.${k}`)));
@@ -85,6 +86,14 @@
 		}
 	}
 
+	$effect(() => {
+		const form = customInputEl?.form;
+		if (!form) return;
+		const onFormSubmit = () => commitInput();
+		form.addEventListener('submit', onFormSubmit, { capture: true });
+		return () => form.removeEventListener('submit', onFormSubmit, { capture: true });
+	});
+
 	function handleToggle(e: Event) {
 		const checked = (e.currentTarget as HTMLInputElement).checked;
 		isSensitive = checked;
@@ -113,7 +122,7 @@
 		<div class="sensitive-body">
 			<div class="preset-chips" role="group" aria-label={t('publish.sensitive.suggestionsLabel')}>
 				{#each presets as preset (preset)}
-					{@const active = hasReason(preset)}
+					{const active = $derived(hasReason(preset))}
 					<button
 						type="button"
 						class={['preset-chip', { selected: active }]}
@@ -127,13 +136,13 @@
 
 			<div class="custom-reason-row">
 				<input
+					bind:this={customInputEl}
 					type="text"
 					class="custom-reason-input"
 					bind:value={customInput}
 					maxlength={MAX_SENSITIVE_REASON_LENGTH}
 					placeholder={t('publish.sensitive.inputPlaceholder')}
 					onkeydown={handleKeydown}
-					onblur={commitInput}
 					disabled={reasons.length >= MAX_SENSITIVE_REASONS}
 				/>
 				<button

@@ -76,7 +76,15 @@ test.describe('Authentification et Inscription Utilisateur', () => {
 		await expect(page.locator('h2')).toContainText('flux');
 		await page.locator('button:has-text("Suivant")').click();
 
-		// Étape 4 (Finalisation)
+		// Étape 4 (Notifications — off par défaut sur PC)
+		await expect(page.locator('h2')).toContainText('Notifications');
+		const pushToggle = page.locator('.notification-setup-box input[type="checkbox"]');
+		if ((await pushToggle.count()) > 0) {
+			await expect(pushToggle).not.toBeChecked();
+		}
+		await page.locator('button:has-text("Suivant")').click();
+
+		// Étape 5 (Finalisation)
 		await expect(page.locator('h2')).toContainText('Tout est prêt');
 		await page.locator('button:has-text("Terminer")').click();
 

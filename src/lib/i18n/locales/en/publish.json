@@ -276,6 +276,7 @@
 	},
 	"sensitive": {
 		"togglePost": "Hide entire post (sensitive content)",
+		"toggleMedia": "Hide media only (sensitive content)",
 		"toggleSlide": "Hide panel {index} (sensitive content)",
 		"postAlreadyMaskedHint": "The entire post is already hidden behind a sensitive content warning.",
 		"suggestionsLabel": "Suggested reasons",
